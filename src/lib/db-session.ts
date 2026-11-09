@@ -15,5 +15,5 @@ export async function withUserContext<T>(
       await tx.$queryRaw`SELECT set_config('app.user_id', ${userId}, true)`;
     }
     return fn(tx);
-  });
+  }, { maxWait: 5_000, timeout: 12_000 });
 }
