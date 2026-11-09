@@ -70,6 +70,7 @@ function PropertyListContent() {
   const [properties, setProperties] =
     useState<import("../../types").Property[]>([])
   const [loadError, setLoadError] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [total, setTotal] = useState(0)
   const [categories, setCategories] = useState<Array<{
     id: string | number
@@ -138,7 +139,7 @@ function PropertyListContent() {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [page, keyword, category, priceMin, priceMax, location, bedrooms, sort])
+  }, [page, keyword, category, priceMin, priceMax, location, bedrooms, sort, loadAttempt])
 
   useEffect(() => {
     Promise.all([
@@ -498,7 +499,9 @@ function PropertyListContent() {
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
             <p ref={resultsHeading} tabIndex={-1} className="text-sm text-[#66758A] scroll-mt-24 focus:outline-none" aria-live="polite">
-              <span className="font-semibold text-[#10243E]">{translateText('{count} properties found',{count:total})}</span>
+              {!loadError && (
+                <span className="font-semibold text-[#10243E]">{translateText('{count} properties found',{count:total})}</span>
+              )}
               <span className="sr-only">{translateText('Page {page} of {total}',{page,total:Math.max(1,totalPages)})}</span>
               {hasFilters && (
                 <span className="text-[#1672DC] font-medium"> {" " + translateText("· Filtered")}</span>
@@ -514,7 +517,20 @@ function PropertyListContent() {
           </div>
 
           {}
-          {filtered.length === 0 && !loading && (
+          {loadError && !loading && (
+            <div className="text-center py-20 bg-white rounded-xl border border-[#D9E1EA]">
+              <p role="alert" className="text-[#10243E] font-medium mb-5">
+                {translateText("Unable to load properties right now.")}
+              </p>
+              <button
+                onClick={() => setLoadAttempt(attempt => attempt + 1)}
+                className="px-5 py-2.5 bg-[#1672DC] text-white text-sm font-medium rounded-lg hover:bg-[#125BB8] transition-colors"
+              >
+                {translateText("Retry")}
+              </button>
+            </div>
+          )}
+          {filtered.length === 0 && !loading && !loadError && (
             <div className="text-center py-20 bg-white rounded-xl border border-[#D9E1EA]">
               <Search
                 className="w-12 h-12 text-slate-200 mx-auto mb-4"
