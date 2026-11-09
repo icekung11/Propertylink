@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
         token_version: account.token_version,
       },
       data: {
-        password_hash: hashPassword(newPassword),
+        password_hash: await hashPassword(newPassword),
         token_version: { increment: 1 },
       },
     })

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { tryAuth } from '@/lib/auth-guard';
 import { withUserContext } from '@/lib/db-session';
-import { DEFAULT_PREFERENCES, validPreferences } from '@/lib/preferences';
+import { normalizePreferences, validPreferences } from '@/lib/preferences';
 
 export async function GET(request: NextRequest) {
   const [user,error]=await tryAuth(request);if(error)return error;
   try {
     const rows=await withUserContext(user!.userId,tx=>tx.$queryRaw<Array<{language:string;currency:string;showUnreadBadge:boolean}>>`SELECT language,currency,show_unread_badge AS "showUnreadBadge" FROM user_settings WHERE user_id=${user!.userId}::uuid`);
-    return NextResponse.json({settings:rows[0]||DEFAULT_PREFERENCES},{headers:{'Cache-Control':'private, no-store'}});
+    return NextResponse.json({settings:normalizePreferences(rows[0])},{headers:{'Cache-Control':'private, no-store'}});
   }catch{return NextResponse.json({error:'Unable to load settings.'},{status:503});}
 }
 export async function PUT(request: NextRequest) {

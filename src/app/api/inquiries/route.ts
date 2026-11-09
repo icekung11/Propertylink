@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
           take: 1,
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: page.limit,
       skip: page.offset,
     }));

@@ -1,10 +1,26 @@
 "use client";
 import { usePreferences } from "@/context/PreferencesContext";
+import { useApp } from "@/context/AppContext";
 import Link from 'next/link';
 import { Building2 } from 'lucide-react';
 
 export default function Footer() {
   const { translateText } = usePreferences();
+  const { user } = useApp();
+  const isAdminOrOwner = user?.roles.some(role => role === 'ADMIN' || role === 'OWNER');
+
+  if (isAdminOrOwner) {
+    return (
+      <footer className="border-t border-[#D9E1EA] bg-white">
+        <div className="mx-auto flex max-w-[1280px] flex-col items-center justify-between gap-2 px-6 py-5 text-center sm:flex-row sm:text-left md:px-8">
+          <span className="text-sm font-semibold text-[#10243E]">PropertyLink</span>
+          <p className="text-xs text-[#66758A]">
+            {translateText("© 2026 PropertyLink Co., Ltd. All rights reserved.")}
+          </p>
+        </div>
+      </footer>
+    );
+  }
 
   return (
     <footer className="bg-[#102B4B] text-white">
@@ -15,7 +31,7 @@ export default function Footer() {
               <div className="w-8 h-8 bg-[#1672DC] rounded-lg flex items-center justify-center">
                 <Building2 className="w-4.5 h-4.5 text-white" aria-hidden="true" />
               </div>
-              <span className="font-bold text-lg">{translateText("PropertyLink")}</span>
+              <span className="font-bold text-lg">PropertyLink</span>
             </div>
             <p className="text-slate-400 text-sm leading-relaxed">
               {translateText("Thailand's trusted real estate marketplace. Find your perfect property with confidence.")}</p>
@@ -24,9 +40,9 @@ export default function Footer() {
           <div>
             <h3 className="font-semibold text-sm uppercase tracking-wider text-slate-400 mb-4">{translateText("Company")}</h3>
             <ul className="space-y-2.5">
-              {['About Us', 'Contact', 'Careers', 'Press'].map((item) => (
+              {['About Us', 'Contact'].map((item) => (
                 <li key={item}>
-                  <a href="#" className="text-sm text-slate-300 hover:text-white transition-colors">{translateText(item)}</a>
+                  <Link href={item === 'About Us' ? '/#about' : '/#contact'} className="text-sm text-slate-300 hover:text-white transition-colors">{translateText(item)}</Link>
                 </li>
               ))}
             </ul>
@@ -37,7 +53,7 @@ export default function Footer() {
             <ul className="space-y-2.5">
               {['Single house', 'Condominium', 'Townhouse', 'Land', 'Commercial'].map((item) => (
                 <li key={item}>
-                  <Link href="/properties" className="text-sm text-slate-300 hover:text-white transition-colors">{translateText(item)}</Link>
+                  <Link href={`/properties?category=${encodeURIComponent(({ Land: "Vacant Land", Commercial: "Commercial Building" } as Record<string, string>)[item] ?? item)}`} className="text-sm text-slate-300 hover:text-white transition-colors">{translateText(item)}</Link>
                 </li>
               ))}
             </ul>

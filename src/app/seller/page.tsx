@@ -1,4 +1,7 @@
 "use client";
+import { fetchCollection } from '@/lib/fetch-collection';
+import { uploadListingImages } from "@/lib/upload-listing-images"
+import NextImage from "next/image";
 import { usePreferences, useFormatters } from "@/context/PreferencesContext";
 
 // Form states for Create Listing
@@ -111,7 +114,7 @@ function SellerWorkspaceContent() {
 
   useEffect(() => {
     if (user) setProfile({ firstName: user.firstName, lastName: user.lastName })
-  }, [user?.id, user?.firstName, user?.lastName])
+  }, [user])
 
   const saveProfile = async () => {
     try {
@@ -142,13 +145,10 @@ function SellerWorkspaceContent() {
   useEffect(() => {
     if (!user) return
     let cancelled = false
+    const controller = new AbortController();
     setListingsLoading(true)
     setListingsError(false)
-    fetch("/api/seller/listings?limit=100")
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Unable to load seller listings")
-        return response.json()
-      })
+    fetchCollection('/api/seller/listings', 'listings', controller.signal).then(rows => ({ listings: rows }))
       .then((data) => {
         if (!cancelled)
           setMyListings(
@@ -166,8 +166,9 @@ function SellerWorkspaceContent() {
       })
     return () => {
       cancelled = true
+      controller.abort()
     }
-  }, [user?.id, listingsRefreshKey])
+  }, [user, listingsRefreshKey])
 
   useEffect(() => {
     Promise.all([
@@ -462,14 +463,7 @@ function SellerWorkspaceContent() {
       const id = data.listing.id
       setCreatedListingId(id)
       if (photoFiles.length) {
-        const photos = new FormData()
-        photoFiles.forEach((file) => photos.append("files", file))
-        const uploaded = await fetch("/api/listings/" + id + "/images", {
-          method: "POST",
-          body: photos,
-        })
-        const result = await uploaded.json()
-        if (!uploaded.ok) throw new Error(result.error)
+        const result = await uploadListingImages(id, photoFiles)
         setAttachedPhotos(result.totalImages)
         setPhotoFiles([])
       }
@@ -639,8 +633,8 @@ function SellerWorkspaceContent() {
                 className="w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-[#1672DC] bg-white"
               >
                 {categoryOptions.map((category) => (
-                  <option key={category.id} value={category.name}>
-                    {category.name}
+                  <option key={category.id} value={translateText(category.name)}>
+                    {translateText(category.name)}
                   </option>
                 ))}
               </select>
@@ -745,7 +739,7 @@ function SellerWorkspaceContent() {
               </label>
               {field === "Country" ? (
                 <select className="w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-[#1672DC] bg-white">
-                  <option>Thailand</option>
+                  <option value="Thailand">{translateText("Thailand")}</option>
                 </select>
               ) : (
                 <input
@@ -900,14 +894,14 @@ function SellerWorkspaceContent() {
               onClick={() => saveListing(false)}
               className="flex-1 py-2.5 border border-[#D9E1EA] text-[#10243E] text-sm font-medium rounded-xl hover:bg-slate-50 transition-colors disabled:opacity-50"
             >
-              {submitting ? "กำลังบันทึก..." : translateText("Save as Draft")}
+              {submitting ? translateText("Saving…") : translateText("Save as Draft")}
             </button>
             <button
               disabled={submitting}
               onClick={() => saveListing(true)}
               className="flex-1 py-2.5 bg-[#1672DC] text-white text-sm font-semibold rounded-xl hover:bg-[#125BB8] transition-colors disabled:opacity-50"
             >
-              {submitting ? "กำลังส่งตรวจ..." : translateText("Submit for Approval")}
+              {submitting ? translateText("Submitting…") : translateText("Submit for Approval")}
             </button>
           </div>
         </div>
@@ -927,7 +921,7 @@ function SellerWorkspaceContent() {
             }
             className="flex items-center gap-2 px-5 py-2.5 bg-[#1672DC] text-white text-sm font-semibold rounded-xl hover:bg-[#125BB8] transition-colors"
           >
-            Continue <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            {translateText("Continue")} <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         ) : null}
       </div>
@@ -1021,22 +1015,22 @@ function SellerWorkspaceContent() {
                       className="py-8 text-center text-sm text-[#66758A]"
                       role="status"
                     >
-                      Loading listings…
+                      {translateText("Loading listings…")}
                     </div>
                   ) : listingsError ? (
                     <div className="py-8 text-center text-sm text-red-600">
-                      Unable to load listings.
+                      {translateText("Unable to load listings.")}
                     </div>
                   ) : myListings.length === 0 ? (
                     <div className="text-center py-8 text-[#66758A] text-sm">
                       <p className="mb-3">
-                        Create your first property listing.
+                        {translateText("Create your first property listing.")}
                       </p>
                       <button
                         onClick={() => setTab("create")}
                         className="px-4 py-2 bg-[#1672DC] text-white text-xs font-medium rounded-lg hover:bg-[#125BB8]"
                       >
-                        Create Listing
+                        {translateText("Create Listing")}
                       </button>
                     </div>
                   ) : (
@@ -1046,7 +1040,7 @@ function SellerWorkspaceContent() {
                           key={p.id}
                           className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-slate-50 transition-colors"
                         >
-                          <img
+                          <NextImage unoptimized width={1200} height={800}
                             src={p.coverImage}
                             alt=""
                             className="w-12 h-10 rounded-lg object-cover bg-slate-100 shrink-0"
@@ -1080,7 +1074,7 @@ function SellerWorkspaceContent() {
                   </div>
                   {myInquiries.length === 0 ? (
                     <div className="text-center py-8 text-[#66758A] text-sm">
-                      No buyer inquiries yet.
+                      {translateText("No buyer inquiries yet.")}
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -1166,22 +1160,22 @@ function SellerWorkspaceContent() {
 
               {listingsLoading ? (
                 <div className="py-16 text-center text-[#66758A]" role="status">
-                  Loading your listings…
+                  {translateText("Loading your listings…")}
                 </div>
               ) : listingsError ? (
                 <div className="py-16 text-center text-red-600">
-                  Unable to load your listings. Please retry later.
+                  {translateText("Unable to load your listings. Please retry later.")}
                 </div>
               ) : myListings.length === 0 ? (
                 <div className="text-center py-20 bg-white rounded-xl border border-[#D9E1EA]">
                   <p className="text-[#66758A] text-sm mb-4">
-                    Create your first property listing.
+                    {translateText("Create your first property listing.")}
                   </p>
                   <button
                     onClick={() => setTab("create")}
                     className="px-5 py-2.5 bg-[#1672DC] text-white text-sm font-medium rounded-lg hover:bg-[#125BB8]"
                   >
-                    Create Listing
+                    {translateText("Create Listing")}
                   </button>
                 </div>
               ) : (
@@ -1194,19 +1188,19 @@ function SellerWorkspaceContent() {
                             Property
                           </th>
                           <th className="text-left px-4 py-3 text-xs font-semibold text-[#66758A] uppercase tracking-wider hidden md:table-cell">
-                            Reference
+                            {translateText("Reference")}
                           </th>
                           <th className="text-left px-4 py-3 text-xs font-semibold text-[#66758A] uppercase tracking-wider hidden sm:table-cell">
-                            Price
+                            {translateText("Price")}
                           </th>
                           <th className="text-left px-4 py-3 text-xs font-semibold text-[#66758A] uppercase tracking-wider">
-                            Status
+                            {translateText("Status")}
                           </th>
                           <th className="text-left px-4 py-3 text-xs font-semibold text-[#66758A] uppercase tracking-wider hidden lg:table-cell">
-                            Updated
+                            {translateText("Updated")}
                           </th>
                           <th className="text-left px-4 py-3 text-xs font-semibold text-[#66758A] uppercase tracking-wider">
-                            Actions
+                            {translateText("Actions")}
                           </th>
                         </tr>
                       </thead>
@@ -1218,7 +1212,7 @@ function SellerWorkspaceContent() {
                           >
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-3">
-                                <img
+                                <NextImage unoptimized width={1200} height={800}
                                   src={p.coverImage}
                                   alt=""
                                   className="w-12 h-9 rounded-lg object-cover bg-slate-100 shrink-0 hidden sm:block"
@@ -1289,7 +1283,7 @@ function SellerWorkspaceContent() {
               ].map(([label, val]) => (
                 <div key={label as string}>
                   <label className="block text-sm font-medium text-[#10243E] mb-1.5">
-                    {label as string}
+                    {translateText(label as string)}
                   </label>
                   <input
                     value={val as string}
@@ -1405,7 +1399,7 @@ function SellerWorkspaceContent() {
             <ol className="space-y-4 relative before:content-[''] before:absolute before:left-3.5 before:top-1 before:bottom-1 before:w-px before:bg-[#D9E1EA]">
               {timelineError && (
                 <li role="alert" className="text-red-600">
-                  {timelineError}
+                  {translateText(timelineError)}
                 </li>
               )}
               {!timelineError && timeline.length === 0 && (
@@ -1413,7 +1407,7 @@ function SellerWorkspaceContent() {
               )}
               {timeline.map((event) => (
                 <li key={event.id} className="pl-8">
-                  <p className="text-sm font-medium">{event.to_status}</p>
+                  <p className="text-sm font-medium">{translateText(event.to_status)}</p>
                   <p className="text-xs text-[#66758A]">
                     {formatDate(event.created_at)}
                   </p>

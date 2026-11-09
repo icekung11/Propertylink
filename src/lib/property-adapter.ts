@@ -38,6 +38,7 @@ export function adaptListing(row: ApiListing): Property {
     createdAt: row.createdAt ?? new Date().toISOString(),
     updatedAt: row.updatedAt ?? row.createdAt ?? new Date().toISOString(),
     publishedAt: row.publishedAt ?? row.approved_at ?? row.createdAt,
+    submittedAt: row.submitted_at ?? undefined,
     views: typeof row.viewCount === 'number' ? row.viewCount : undefined,
     inquiryCount: Number(row.inquiryCount ?? 0),
   };

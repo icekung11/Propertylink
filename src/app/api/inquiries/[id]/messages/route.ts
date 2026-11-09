@@ -2,10 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { tryRole } from '@/lib/auth-guard';
 import { withUserContext } from '@/lib/db-session';
 import { handleDatabaseError } from '@/lib/db-errors';
+import { readPagination } from '@/lib/pagination';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const [user, authError] = await tryRole(request, ['buyer', 'seller']);
   if (authError) return authError;
+  const page = readPagination(request.url);
+  if (!page) return NextResponse.json({ error: 'Invalid pagination.' }, { status: 400 });
   try {
     const { id } = await params;
     const messages = await withUserContext(user!.userId, async (tx) => {
@@ -16,11 +19,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           inquiry_id: id,
           inquiries: { OR: [{ buyerId: user!.userId }, { sellerId: user!.userId }] },
         },
-        orderBy: { created_at: 'asc' },
-        take: 200,
+        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        take: page.limit,
+        skip: page.offset,
       });
     });
-    return messages ? NextResponse.json({ messages }) : NextResponse.json({ error: 'Inquiry not found.' }, { status: 404 });
+    return messages ? NextResponse.json({ messages, ...page }, { headers: { 'Cache-Control': 'private, no-store' } }) : NextResponse.json({ error: 'Inquiry not found.' }, { status: 404 });
   } catch (error) {
     return handleDatabaseError(error);
   }

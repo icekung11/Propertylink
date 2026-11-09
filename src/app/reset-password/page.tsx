@@ -29,12 +29,12 @@ export default function ResetPasswordPage() {
       )}
       {complete ? (
         <div>
-          <p role="status">Password reset successfully.</p>
+          <p role="status">{translateText("Password reset successfully.")}</p>
           <button
             onClick={() => setShowLoginModal(true)}
             className="mt-4 text-blue-600 underline"
           >
-            Sign in
+            {translateText("Sign in")}
           </button>
         </div>
       ) : (
@@ -77,7 +77,7 @@ export default function ResetPasswordPage() {
         >
           {["password", "confirm"].map((name, index) => (
             <label key={name} className="block text-sm">
-              {index ? "Confirm new password" : "New password"}
+              {translateText(index ? "Confirm new password" : "New password")}
               <input
                 name={name}
                 type="password"
@@ -93,7 +93,7 @@ export default function ResetPasswordPage() {
             disabled={busy || !token}
             className="w-full bg-[#1672DC] text-white py-2 rounded-lg disabled:opacity-50"
           >
-            {busy ? "Resetting…" : "Reset password"}
+            {translateText(busy ? "Resetting…" : "Reset password")}
           </button>
         </form>
       )}

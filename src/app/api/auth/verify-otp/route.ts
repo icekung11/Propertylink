@@ -20,8 +20,28 @@ export async function POST(request: Request) {
     const userId = typeof body.userId === 'string' ? body.userId : '';
     const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
     const otpCode = typeof body.otpCode === 'string' ? body.otpCode.trim() : '';
-    if ((!userId && !phone) || !/^\d{6}$/.test(otpCode)) {
+    if ((!userId && !phone) || (userId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) || !/^\d{6}$/.test(otpCode)) {
       return NextResponse.json({ error: 'Provide a valid phone or userId and a 6-digit OTP.' }, { status: 400 });
+    }
+
+    {
+      const applicationResult = await prisma.$transaction(async (tx) => {
+        const [application] = await tx.$queryRaw<Array<{ id: string; status: string; attempts: number; otp_hash: string; otp_expires_at: Date }>>`
+          SELECT id,status,attempts,otp_hash,otp_expires_at FROM admin_applications
+          WHERE (${userId} <> '' AND id=NULLIF(${userId},'')::uuid)
+             OR (${userId} = '' AND phone=${phone} AND status='pending_verification')
+          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
+        if (!application) return 'not_found';
+        if (application.status !== 'pending_verification' || application.attempts >= MAX_ATTEMPTS || application.otp_expires_at <= new Date()) return 'invalid';
+        if (!matchesOtp(otpCode, application.otp_hash)) {
+          await tx.$executeRaw`UPDATE admin_applications SET attempts=attempts+1 WHERE id=${application.id}::uuid`;
+          return 'invalid';
+        }
+        await tx.$executeRaw`UPDATE admin_applications SET status='pending', phone_verified_at=now() WHERE id=${application.id}::uuid`;
+        return 'pending';
+      });
+      if (applicationResult === 'pending') return NextResponse.json({ status: 'pending_approval', message: 'Phone verified. Waiting for Owner approval.' });
+      if (applicationResult === 'invalid') return NextResponse.json({ error: 'OTP is invalid or expired.' }, { status: 400 });
     }
 
     const otp = await prisma.otp_verifications.findFirst({

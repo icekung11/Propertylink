@@ -18,8 +18,9 @@ export default function RootLayout({
   children: ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="th">
       <body>
+        <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async />
         <ErrorBoundary>
           <AppProvider>
             <LayoutComponent>{children}</LayoutComponent>

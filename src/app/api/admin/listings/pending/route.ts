@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
           : null,
       },
     }))
-    return NextResponse.json({ total: formatted.length, listings: formatted })
+    return NextResponse.json({ total: formatted.length, listings: formatted }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     return handleDatabaseError(error)
   }

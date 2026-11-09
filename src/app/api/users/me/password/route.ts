@@ -26,7 +26,7 @@ export async function PUT(request: NextRequest) {
     }
     const updated = await withUserContext(user!.userId, async (tx) => {
       const account = await tx.user.findUnique({ where: { id: user!.userId } })
-      if (!account || !verifyPassword(currentPassword, account.password_hash))
+      if (!account || !(await verifyPassword(currentPassword, account.password_hash)))
         return null
       const changed = await tx.user.updateMany({
         where: {
@@ -35,7 +35,7 @@ export async function PUT(request: NextRequest) {
           token_version: user!.tokenVersion,
         },
         data: {
-          password_hash: hashPassword(newPassword),
+          password_hash: await hashPassword(newPassword),
           token_version: { increment: 1 },
         },
       })

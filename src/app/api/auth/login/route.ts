@@ -1,31 +1,8 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { authCookieOptions, createAuthToken } from '@/lib/auth-guard';
 
-const SCRYPT_BYTES = 64;
-
-function hashPassword(password: string, salt = randomBytes(16).toString('hex')): string {
-  return `scrypt$${salt}$${scryptSync(password, salt, SCRYPT_BYTES).toString('hex')}`;
-}
-
-function verifyPassword(password: string, stored: string): { valid: boolean; needsUpgrade: boolean } {
-  if (stored.startsWith('scrypt$')) {
-    const [, salt, expectedHex] = stored.split('$');
-    if (!salt || !expectedHex || !/^[0-9a-f]{128}$/i.test(expectedHex)) return { valid: false, needsUpgrade: false };
-    const expected = Buffer.from(expectedHex, 'hex');
-    const actual = scryptSync(password, salt, SCRYPT_BYTES);
-    return { valid: timingSafeEqual(actual, expected), needsUpgrade: false };
-  }
-
-  // Existing accounts use SHA-256. Verify once, then upgrade the stored hash on successful login.
-  if (/^[0-9a-f]{64}$/i.test(stored)) {
-    const expected = Buffer.from(stored, 'hex');
-    const actual = createHash('sha256').update(password).digest();
-    return { valid: timingSafeEqual(actual, expected), needsUpgrade: true };
-  }
-  return { valid: false, needsUpgrade: false };
-}
+import { hashPassword, verifyPassword, passwordNeedsUpgrade } from "@/lib/password";
 
 export async function POST(request: Request) {
   try {
@@ -45,8 +22,8 @@ export async function POST(request: Request) {
     });
     if (!user) return NextResponse.json({ error: 'Email or password is incorrect.' }, { status: 401 });
 
-    const passwordResult = verifyPassword(password, user.password_hash);
-    if (!passwordResult.valid) return NextResponse.json({ error: 'Email or password is incorrect.' }, { status: 401 });
+    const validPassword = await verifyPassword(password, user.password_hash);
+    if (!validPassword) return NextResponse.json({ error: 'Email or password is incorrect.' }, { status: 401 });
     if (user.status !== 'active' || user.deleted_at) {
       return NextResponse.json({ error: 'This account is not available for sign in.' }, { status: 403 });
     }
@@ -57,13 +34,15 @@ export async function POST(request: Request) {
     }
     const primaryRole = roles[0];
 
-    await prisma.user.update({
-      where: { id: user.id },
+    const upgradedHash = passwordNeedsUpgrade(user.password_hash) ? await hashPassword(password) : undefined;
+    const updated = await prisma.user.updateMany({
+      where: { id: user.id, password_hash: user.password_hash, token_version: user.token_version },
       data: {
         last_login_at: new Date(),
-        ...(passwordResult.needsUpgrade ? { password_hash: hashPassword(password) } : {}),
+        ...(upgradedHash ? { password_hash: upgradedHash } : {}),
       },
     });
+    if (!updated.count) return NextResponse.json({ error: "Account credentials changed. Please sign in again." }, { status: 401 });
     const token = createAuthToken({
       id: user.id,
       email: user.email,

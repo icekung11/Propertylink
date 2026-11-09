@@ -1,9 +1,7 @@
-import { readFile } from "node:fs/promises"
-import path from "node:path"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { tryAuth } from "@/lib/auth-guard"
-import { imageDirectory } from "@/lib/image-storage"
+import { imageContentType, readStoredImage } from "@/lib/image-storage"
 
 export async function GET(
   request: NextRequest,
@@ -28,14 +26,11 @@ export async function GET(
       )
         return new NextResponse(null, { status: 404 })
     }
-    const data = await readFile(path.join(imageDirectory(), key))
-    return new NextResponse(data, {
+    const imageFile = await readStoredImage(key)
+    return new NextResponse(imageFile.data, {
+      status: imageFile.location ? 307 : 200,
       headers: {
-        "Content-Type": key.endsWith(".jpg")
-          ? "image/jpeg"
-          : key.endsWith(".png")
-            ? "image/png"
-            : "image/webp",
+        ...(imageFile.location ? { Location: imageFile.location } : { "Content-Type": imageContentType(key) }),
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store",
       },

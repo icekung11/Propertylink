@@ -19,6 +19,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       await tx.phone_reveals.create({data:{buyer_id:user!.userId,listing_id:id}});
       return contact;
     });
-    return phone ? NextResponse.json({phone}) : NextResponse.json({error:'Listing not found'},{status:404});
+    return phone ? NextResponse.json({phone}, {headers:{'Cache-Control':'private, no-store'}}) : NextResponse.json({error:'Listing not found'},{status:404});
   } catch (error) { return handleDatabaseError(error); }
 }

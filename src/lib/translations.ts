@@ -2,7 +2,46 @@ import type { Language } from './preferences';
 
 // Source phrases are stable message keys. Never translate stored listing data,
 // account identities, API values, URLs or role/status codes.
-const phrases = `Home	หน้าแรก
+const phrases = `Search address on map	ค้นหาที่อยู่บนแผนที่
+Refresh messages	โหลดข้อความใหม่
+Loading messages…	กำลังโหลดข้อความ…
+Unable to load messages.	โหลดข้อความไม่สำเร็จ
+Your message	ข้อความของคุณ
+Send message	ส่งข้อความ
+Sending…	กำลังส่ง…
+Unable to load account data.	โหลดข้อมูลบัญชีไม่สำเร็จ
+Home	หน้าแรก
+Revision requested	ขอให้แก้ไขประกาศ
+Listing photos	รูปภาพประกาศ
+View photo {number}	ดูรูปที่ {number}
+Moderation reports	รายงานการตรวจประกาศ
+Live listing statuses and your moderation activity.	ภาพรวมสถานะประกาศปัจจุบันและผลงานการตรวจประกาศของคุณ
+Report period	ช่วงเวลารายงาน
+Last {days} days	{days} วันที่ผ่านมา
+Refresh reports	โหลดรายงานใหม่
+Unable to load moderation reports. Please try again.	โหลดรายงานการตรวจประกาศไม่สำเร็จ กรุณาลองใหม่
+Loading reports...	กำลังโหลดรายงาน...
+Current listing statuses	สถานะประกาศปัจจุบัน
+Current totals across all listings; independent of the selected period.	จำนวนประกาศทั้งหมดในสถานะปัจจุบัน ไม่ขึ้นกับช่วงเวลาที่เลือก
+My moderation activity	ผลงานการตรวจประกาศของฉัน
+Actions in the selected period	การดำเนินการในช่วงเวลาที่เลือก
+Daily moderation activity	การตรวจประกาศรายวัน
+Calendar days in Thailand (UTC+7).	นับตามวันปฏิทินในประเทศไทย (UTC+7)
+No moderation activity in this period.	ยังไม่มีการตรวจประกาศในช่วงเวลานี้
+View daily totals	ดูจำนวนการตรวจรายวัน
+My recent moderation actions	ประวัติการตรวจประกาศของฉัน
+Your recorded decisions and reasons. Only your activity is shown.	แสดงการดำเนินการและเหตุผลที่คุณบันทึก เฉพาะรายการของคุณ
+Page {page} of {pages} · {total} actions	หน้า {page} จาก {pages} · {total} รายการ
+Approved by admin	อนุมัติโดยผู้ดูแลระบบ
+You do not have access to the Admin workspace.	บัญชีของคุณไม่มีสิทธิ์เข้าถึงหน้าผู้ดูแลระบบ
+Sign in with an Admin account to continue.	กรุณาเข้าสู่ระบบด้วยบัญชี Admin เพื่อใช้งาน
+Refresh review queue	โหลดคิวตรวจประกาศใหม่
+{count} listings awaiting review	{count} ประกาศรอการตรวจสอบ
+{count} published listings	{count} ประกาศที่เผยแพร่
+At least 3 photos	รูปภาพอย่างน้อย 3 รูป
+New Admin application	มีคำขอสมัคร Admin ใหม่
+Unable to load notifications.	โหลดการแจ้งเตือนไม่สำเร็จ
+Refresh notifications	โหลดการแจ้งเตือนใหม่
 Properties	อสังหาริมทรัพย์
 Property	อสังหาริมทรัพย์
 About Us	เกี่ยวกับเรา
@@ -16,7 +55,7 @@ Terms of Use	ข้อกำหนดการใช้งาน
 Cookie Policy	นโยบายคุกกี้
 Thailand's trusted real estate marketplace. Find your perfect property with confidence.	ตลาดอสังหาริมทรัพย์ที่เชื่อถือได้ในประเทศไทย ค้นหาอสังหาริมทรัพย์ที่ใช่ได้อย่างมั่นใจ
 Thailand Real Estate Marketplace	ตลาดอสังหาริมทรัพย์ในประเทศไทย
-© 2026 PropertyLink Co., Ltd. All rights reserved.	© 2026 บริษัท พร็อพเพอร์ตี้ลิงก์ จำกัด สงวนลิขสิทธิ์
+© 2026 PropertyLink Co., Ltd. All rights reserved.	© 2026 บริษัท PropertyLink จำกัด สงวนลิขสิทธิ์
 Settings	การตั้งค่า
 Preferences	การแสดงผล
 Language	ภาษา
@@ -534,6 +573,14 @@ Loading…	กำลังโหลด…`;
 
 export const THAI_MESSAGES: Record<string,string> = Object.fromEntries(phrases.split('\n').map(row=>{const index=row.indexOf('\t');return [row.slice(0,index),row.slice(index+1)];}));
 Object.assign(THAI_MESSAGES, {
+  'Choose Buyer, Seller or Admin.': 'เลือกผู้ซื้อ ผู้ขาย หรือ Admin',
+  'Added':'เพิ่มเมื่อ',
+  'e.g. Please add more interior photos. The price seems unusually high — please add justification in the description.':'เช่น กรุณาเพิ่มรูปภายในให้มากขึ้น ราคาดูสูงกว่าปกติ กรุณาอธิบายเหตุผลในรายละเอียดประกาศ',
+  'Please enter the OTP code.':'กรุณากรอกรหัส OTP',
+  'Connection error':'เกิดข้อผิดพลาดในการเชื่อมต่อ',
+  '← Change details or phone number':'← เปลี่ยนข้อมูลหรือเบอร์โทรศัพท์',
+  'Account status':'สถานะบัญชี',
+  'Explore Properties':'เริ่มสำรวจอสังหาฯ',
   'Verification successful!':'ยืนยันตัวตนสำเร็จ!',
   'Registration successful! Please verify OTP.':'สมัครสมาชิกสำเร็จ! กรุณายืนยันรหัส OTP',
   'Account verified and activated successfully!':'ยืนยันและเปิดใช้งานบัญชีเรียบร้อยแล้ว!',
@@ -543,7 +590,123 @@ Object.assign(THAI_MESSAGES, {
   'Submitting…':'กำลังส่งตรวจ…',
   'Enter a listing title and price.':'กรุณากรอกชื่อประกาศและราคา',
 });
-const ENGLISH_MESSAGES: Record<string,string> = Object.fromEntries(Object.entries(THAI_MESSAGES).map(([en,th])=>[th,en]));
+Object.assign(THAI_MESSAGES, {
+  'Admin applications': 'คำขอสมัคร Admin',
+  'No Admin applications.': 'ไม่มีคำขอสมัคร Admin',
+  'Unable to load Admin applications.': 'โหลดคำขอสมัคร Admin ไม่สำเร็จ',
+  'Unable to review application. It may already be reviewed or the account may already exist.': 'ดำเนินการไม่สำเร็จ คำขออาจถูกพิจารณาแล้วหรือมีบัญชีนี้อยู่แล้ว',
+  'Create Admin account for': 'สร้างบัญชี Admin ให้',
+  'Reject Admin application for': 'ปฏิเสธคำขอสมัคร Admin ของ',
+  'Rejection reason': 'เหตุผลที่ปฏิเสธ',
+  'Phone verified. Waiting for Owner approval.': 'ยืนยันเบอร์โทรแล้ว รอ Owner อนุมัติก่อนสร้างบัญชี Admin',
+  'Pending Owner approval': 'รอ Owner อนุมัติ',
+  'pending': 'รออนุมัติ', 'approved': 'อนุมัติแล้ว', 'rejected': 'ปฏิเสธแล้ว',
+  'An application with this email or phone number is already pending.': 'มีคำขอที่ใช้อีเมลหรือเบอร์โทรนี้รออยู่แล้ว',
+});
+Object.assign(THAI_MESSAGES, {
+  'Review applicants and manage access to your admin team.': 'ตรวจสอบข้อมูลผู้สมัครและจัดการการเข้าถึงของทีมผู้ดูแลระบบ',
+  'Display language': 'ภาษาที่แสดง',
+  'Choose the language used across your workspace.': 'เลือกภาษาสำหรับการแสดงผลในพื้นที่ใช้งานของคุณ',
+  'Pending review': 'รอพิจารณา',
+  'Application status': 'สถานะคำขอ',
+  'All applications': 'คำขอทั้งหมด',
+  'Search applicants': 'ค้นหาผู้สมัคร',
+  'No matching applications.': 'ไม่พบคำขอที่ตรงกับการค้นหา',
+  'Try another name, email or status.': 'ลองค้นหาด้วยชื่อ อีเมล หรือสถานะอื่น',
+  'Verified applications will appear here when someone applies.': 'คำขอที่ยืนยันตัวตนแล้วจะแสดงที่นี่เมื่อมีผู้สมัคร',
+  'Applied on': 'สมัครเมื่อ',
+  'Approve application': 'อนุมัติคำขอ',
+  'Reject application': 'ปฏิเสธคำขอ',
+  'Loading...': 'กำลังโหลด…',
+  'Saving...': 'กำลังบันทึก…',
+});
+Object.assign(THAI_MESSAGES, {
+  'listing': 'ประกาศ',
+  'Single House': 'บ้านเดี่ยว',
+  'Open gallery, photo {current} of {total}': 'เปิดแกลเลอรี รูปที่ {current} จาก {total}',
+  '{title} — photo {number}': '{title} — รูปที่ {number}',
+  'Photo {number}': 'รูปที่ {number}',
+  '{count} views': 'เข้าชม {count} ครั้ง',
+  'sq. wah': 'ตร.ว.',
+  'Translating listing…': 'กำลังแปลประกาศ…',
+  'Original text': 'ข้อความต้นฉบับ',
+  'Translation is unavailable. Showing original text.': 'ขณะนี้ยังแปลประกาศไม่ได้ กำลังแสดงข้อความต้นฉบับ',
+  'Automatic translation': 'คำแปลอัตโนมัติ',
+  'Translated text': 'คำแปล',
+  'Appointed on': 'แต่งตั้งเมื่อ',
+  'listing permission': 'สิทธิ์ตรวจประกาศ',
+  'listing permissions': 'สิทธิ์ตรวจประกาศ',
+  'Manage {name}': 'จัดการ {name}',
+  'Refresh workspace': 'โหลดข้อมูลพื้นที่ใช้งานใหม่',
+  'Search by name or email': 'ค้นหาด้วยชื่อหรืออีเมล',
+  'Searching accounts…': 'กำลังค้นหาบัญชี…',
+  'Unable to search accounts.': 'ค้นหาบัญชีไม่สำเร็จ',
+  'No eligible accounts found.': 'ไม่พบบัญชีที่สามารถแต่งตั้งได้',
+  'Account search results': 'ผลการค้นหาบัญชี',
+  'Enter between 2 and 100 characters.': 'กรอกข้อความระหว่าง 2 ถึง 100 ตัวอักษร',
+  'This account is already an Admin.': 'บัญชีนี้เป็นผู้ดูแลระบบอยู่แล้ว',
+  'Unable to load audit logs.': 'โหลดบันทึกการตรวจสอบไม่สำเร็จ',
+  'Loading audit logs...': 'กำลังโหลดบันทึกการตรวจสอบ…',
+  'No audit events yet.': 'ยังไม่มีบันทึกการตรวจสอบ',
+  'Audit events: {count}': 'บันทึกทั้งหมด {count} รายการ',
+  'Granted': 'ได้รับสิทธิ์',
+  'Not granted': 'ไม่ได้รับสิทธิ์',
+  'Inactive': 'ไม่ได้ใช้งาน',
+  'Banned': 'ถูกระงับถาวร',
+  'unassigned': 'ยังไม่มีบทบาท',
+  'admin': 'ผู้ดูแลระบบ',
+  'buyer': 'ผู้ซื้อ',
+  'seller': 'ผู้ขาย',
+  'ADMIN_ROLE_ASSIGNED': 'แต่งตั้งผู้ดูแลระบบ',
+  'View counts started when tracking was enabled. Repeat visits from the same browser within 30 minutes are counted once.': 'เริ่มเก็บยอดเข้าชมเมื่อเปิดระบบนี้ การเปิดประกาศเดิมซ้ำจากเบราว์เซอร์เดียวกันภายใน 30 นาทีจะนับครั้งเดียว',
+  'Loading translation…': 'กำลังโหลดคำแปล…',
+  'Show original': 'ดูต้นฉบับ',
+  'Show translation': 'ดูคำแปล',
+  'Not tracked': 'ยังไม่เก็บข้อมูล',
+  'Audit Events': 'เหตุการณ์ที่บันทึก',
+  'DRAFT': 'ฉบับร่าง',
+  'PENDING': 'รอตรวจสอบ',
+  'APPROVED': 'อนุมัติแล้ว',
+  'REJECTED': 'ปฏิเสธแล้ว',
+  'REVISION_REQUIRED': 'ต้องแก้ไข',
+  'SOLD': 'ขายแล้ว',
+  'CLOSED': 'ปิดแล้ว',
+  'HIDDEN': 'ซ่อนแล้ว',
+  's': '',
+  'awaiting review': 'รอการตรวจสอบ',
+  'm²': 'ตร.ม.',
+  'permission': 'สิทธิ์',
+  'System': 'ระบบ',
+  'Property marketplace for Thailand': 'ตลาดซื้อขายอสังหาริมทรัพย์ในประเทศไทย',
+  'Provide a clear reason for rejection so the seller can improve their listing...': 'ระบุเหตุผลที่ปฏิเสธอย่างชัดเจน เพื่อให้ผู้ขายปรับปรุงประกาศได้…',
+  'Reason for hiding this listing...': 'ระบุเหตุผลที่ซ่อนประกาศนี้…',
+  'We could not load this listing. Please try again.': 'โหลดประกาศไม่สำเร็จ กรุณาลองอีกครั้ง',
+  'This listing may have been removed or is no longer available.': 'ประกาศนี้อาจถูกลบหรือไม่พร้อมแสดงแล้ว',
+  'Views not tracked': 'ยังไม่มีการเก็บจำนวนการเข้าชม',
+  'Saved': 'บันทึกแล้ว',
+  'Save': 'บันทึก',
+  'Loading phone…': 'กำลังโหลดเบอร์โทร…',
+  'e.g. 3,000,000': 'เช่น 3,000,000',
+  'e.g. 15,000,000': 'เช่น 15,000,000',
+  'PROP-2026-XXXXXX (auto)': 'PROP-2026-XXXXXX (อัตโนมัติ)',
+  'From': 'จาก',
+  'To': 'ถึง',
+  '· Replied': '· ตอบแล้ว',
+  'Reply Again': 'ตอบกลับอีกครั้ง',
+  'Reply': 'ตอบกลับ',
+  'Close Inquiry': 'ปิดการสอบถาม',
+  'Contact a seller from any property page to start a conversation.': 'ติดต่อผู้ขายจากหน้าประกาศเพื่อเริ่มการสนทนา',
+  'Buyer inquiries about your listings will show up here.': 'ข้อความสอบถามเกี่ยวกับประกาศของคุณจะแสดงที่นี่',
+  'Create Account & Verify OTP': 'สร้างบัญชีและยืนยัน OTP',
+  'Grant': 'ให้สิทธิ์',
+  'Revoke': 'ถอนสิทธิ์',
+  'for all Admins?': 'สำหรับผู้ดูแลระบบทุกบัญชีหรือไม่?',
+  'ADMIN_APPLICATION_APPROVED': 'อนุมัติคำขอสมัครผู้ดูแลระบบ',
+  'ADMIN_APPLICATION_REJECTED': 'ปฏิเสธคำขอสมัครผู้ดูแลระบบ',
+  'ADMIN_PERMISSION_GRANTED': 'เพิ่มสิทธิ์ผู้ดูแลระบบ',
+  'ADMIN_PERMISSION_REVOKED': 'ถอนสิทธิ์ผู้ดูแลระบบ',
+});
+const ENGLISH_MESSAGES: Record<string,string> = Object.fromEntries(Object.entries(THAI_MESSAGES).filter(([,th])=>th.length>0).map(([en,th])=>[th,en]));
 Object.assign(ENGLISH_MESSAGES,{
   'กรอกรหัส 6 หลัก':'Enter the 6-digit code',
   'ยืนยันรหัส OTP':'Verify OTP',
@@ -561,7 +724,7 @@ export function translate(value:unknown,language:Language,variables?:Record<stri
   if(value===undefined||value===null)return '';
   const text=String(value),key=text.replace(/\s+/g,' ').trim();
   const english=ENGLISH_MESSAGES[key]||key;
-  let output=language==='th'?(THAI_MESSAGES[english]||english):english;
+  let output=language==='th'?(THAI_MESSAGES[english]??english):english;
   if(variables)for(const [name,replacement] of Object.entries(variables))output=output.split(`{${name}}`).join(String(replacement));
   const welcome=key.match(/^Welcome back, (.+)!$/)||key.match(/^ยินดีต้อนรับคุณ (.+)!$/);
   if(welcome)output=language==='th'?`ยินดีต้อนรับคุณ ${welcome[1]}!`:`Welcome back, ${welcome[1]}!`;

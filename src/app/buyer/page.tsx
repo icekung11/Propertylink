@@ -1,4 +1,5 @@
 "use client";
+import { fetchCollection } from '@/lib/fetch-collection';
 import { usePreferences } from "@/context/PreferencesContext";
 import { Suspense, useEffect, useState } from 'react';
 import {  useRouter , useSearchParams } from 'next/navigation';
@@ -37,7 +38,7 @@ function BuyerWorkspaceContent() {
 
   useEffect(() => {
     if (user) setProfile({ firstName: user.firstName, lastName: user.lastName });
-  }, [user?.id, user?.firstName, user?.lastName]);
+  }, [user]);
 
   const saveProfile = async () => {
     try {
@@ -54,17 +55,15 @@ function BuyerWorkspaceContent() {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
+    const controller = new AbortController();
     setFavoritesLoading(true);
-    fetch('/api/buyer/favorites?limit=100')
-      .then(async (response) => {
-        if (!response.ok) throw new Error('Unable to load favorites');
-        return response.json();
-      })
+    setFavoritesError(false);
+    fetchCollection('/api/buyer/favorites', 'favorites', controller.signal).then(rows => ({ favorites: rows }))
       .then((data) => { if (!cancelled) setFavoritedProperties((data.favorites ?? []).map(adaptListing)); })
       .catch(() => { if (!cancelled) setFavoritesError(true); })
       .finally(() => { if (!cancelled) setFavoritesLoading(false); });
-    return () => { cancelled = true; };
-  }, [user?.id]);
+    return () => { cancelled = true; controller.abort(); };
+  }, [user, favorites]);
 
   const myInquiries = inquiries.filter((i) => i.buyerId === user?.id);
 
@@ -209,19 +208,19 @@ function BuyerWorkspaceContent() {
               <div>
                 <p className="text-xs font-semibold text-[#66758A] uppercase tracking-wider mb-3">{translateText("Saved Properties")}</p>
               {favoritesLoading ? (
-                <div className="py-12 text-center text-[#66758A]" role="status">Loading favorites…</div>
+                <div className="py-12 text-center text-[#66758A]" role="status">{translateText("Loading favorites…")}</div>
               ) : favoritesError ? (
-                <div className="py-12 text-center text-red-600">Unable to load your favorites. Please try again.</div>
+                <div className="py-12 text-center text-red-600">{translateText("Unable to load your favorites. Please try again.")}</div>
               ) : favoritedProperties.length === 0 ? (
                 <div className="bg-white rounded-xl border border-[#D9E1EA] p-12 text-center">
                   <Heart className="w-12 h-12 text-slate-200 mx-auto mb-4" aria-hidden="true" />
-                  <h2 className="font-semibold text-[#10243E] mb-2">No Saved Properties</h2>
-                  <p className="text-sm text-[#66758A] mb-5">Browse properties and tap the heart icon to save ones you like.</p>
+                  <h2 className="font-semibold text-[#10243E] mb-2">{translateText("No Saved Properties")}</h2>
+                  <p className="text-sm text-[#66758A] mb-5">{translateText("Browse properties and tap the heart icon to save ones you like.")}</p>
                   <button
                     onClick={() => router.push('/properties')}
                     className="px-5 py-2.5 bg-[#1672DC] text-white text-sm font-semibold rounded-lg hover:bg-[#125BB8] transition-colors"
                   >
-                    Browse Properties
+                    {translateText("Browse Properties")}
                   </button>
                 </div>
               ) : (
@@ -269,7 +268,7 @@ function BuyerWorkspaceContent() {
                       onClick={() => router.push('/properties')}
                       className="px-5 py-2.5 bg-[#1672DC] text-white text-sm font-semibold rounded-lg hover:bg-[#125BB8] transition-colors"
                     >
-                      Browse Properties
+                      {translateText("Browse Properties")}
                     </button>
                   }
                 />

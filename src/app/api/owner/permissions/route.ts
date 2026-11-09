@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
         code,
         granted: grants.some((grant) => grant.permissions.code === code),
       })),
-    })
+    }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (failure) {
     return handleDatabaseError(failure)
   }
@@ -40,6 +40,7 @@ export async function PUT(request: NextRequest) {
         create: { code, module: "listing" },
         update: {},
       })
+      const previous = await tx.role_permissions.findUnique({ where: { role_id_permission_id: { role_id: role.id, permission_id: permission.id } } });
       if (granted)
         await tx.role_permissions.upsert({
           where: {
@@ -64,6 +65,7 @@ export async function PUT(request: NextRequest) {
             : "ADMIN_PERMISSION_REVOKED",
           entity_type: "role_permissions",
           entity_id: code,
+          details: { before: previous ? 'Granted' : 'Not granted', after: granted ? 'Granted' : 'Not granted' },
         },
       })
     })

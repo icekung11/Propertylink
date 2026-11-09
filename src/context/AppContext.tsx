@@ -9,6 +9,7 @@ import {
   useRef,
   type ReactNode,
 } from "react"
+import { fetchCollection } from '@/lib/fetch-collection'
 import { PreferencesProvider } from './PreferencesContext'
 import type {
   User,
@@ -34,8 +35,11 @@ interface AppContextValue {
   isFavorite: (propertyId: string) => boolean
   notifications: Notification[]
   unreadCount: number
-  markNotificationRead: (id: string) => void
-  markAllRead: () => void
+  notificationsLoading: boolean
+  notificationsError: boolean
+  refreshNotifications: () => Promise<void>
+  markNotificationRead: (id: string) => Promise<boolean>
+  markAllRead: () => Promise<void>
   showLoginModal: boolean
   setShowLoginModal: (v: boolean) => void
   showFavoritesDrawer: boolean
@@ -58,6 +62,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [favorites, setFavorites] = useState<string[]>([])
   const [notifications, setNotifications] = useState<Notification[]>([])
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [notificationsLoading, setNotificationsLoading] = useState(false)
+  const [notificationsError, setNotificationsError] = useState(false)
   const [showLoginModal, setShowLoginModal] = useState(false)
   const [showFavoritesDrawer, setShowFavoritesDrawer] = useState(false)
   const [showNotifications, setShowNotifications] = useState(false)
@@ -67,6 +74,63 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
   const [inquiries, setInquiries] = useState<Inquiry[]>([])
   const sessionGeneration = useRef(0)
+  const favoriteRequests = useRef(new Set<string>())
+  const notificationRequest = useRef<AbortController | null>(null)
+  const currentUserId = useRef(user?.id)
+  currentUserId.current = user?.id
+
+  const refreshNotifications = useCallback(async () => {
+    const userId = currentUserId.current
+    if (!userId) return
+    const generation = sessionGeneration.current
+    notificationRequest.current?.abort()
+    const controller = new AbortController()
+    notificationRequest.current = controller
+    const isCurrent = () => !controller.signal.aborted && currentUserId.current === userId && sessionGeneration.current === generation
+    setNotificationsLoading(true)
+    try {
+      const response = await fetch('/api/notifications?limit=50', { cache: 'no-store', signal: controller.signal })
+      if (!response.ok) throw new Error('Unable to load notifications.')
+      const data = await response.json()
+      const rows: Notification[] = data.notifications.map((item: any) => ({
+        id: item.id, userId: item.userId,
+        type: item.type === 'new_inquiry' ? 'buyer_inquiry' : item.type === 'listing_revision_required' ? 'revision_requested' : item.type === 'inquiry_reply' ? 'seller_response' : item.type,
+        title: item.title, message: item.body || '', read: item.isRead, createdAt: item.createdAt,
+        linkUrl: item.type === 'admin_application_pending' && item.payload?.application_id
+          ? `/owner?tab=applications&application=${encodeURIComponent(item.payload.application_id)}`
+          : item.payload?.listing_id ? `/properties/${encodeURIComponent(item.payload.listing_id)}` : undefined,
+      }))
+      if (isCurrent()) {
+        setNotifications(rows)
+        setUnreadCount(data.unreadCount ?? rows.filter(row => !row.read).length)
+        setNotificationsError(false)
+      }
+    } catch {
+      if (isCurrent()) setNotificationsError(true)
+    } finally {
+      if (isCurrent()) setNotificationsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    setNotifications([])
+    setUnreadCount(0)
+    setNotificationsError(false)
+    setNotificationsLoading(false)
+    setShowNotifications(false)
+    if (!user?.id) return
+    const refresh = () => { if (document.visibilityState !== 'hidden') void refreshNotifications() }
+    refresh()
+    const interval = window.setInterval(refresh, 15000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(interval)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+      notificationRequest.current?.abort()
+    }
+  }, [user?.id, refreshNotifications])
 
   useEffect(() => {
     let cancelled = false
@@ -105,48 +169,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false
+    const controller = new AbortController()
     setFavorites([])
-    setNotifications([])
     setInquiries([])
     if (!user) return
     const restoredUser = user
     const loadCollections = async () => {
-      const requests: Promise<void>[] = [
-        fetch("/api/notifications").then(async (response) => {
-          if (cancelled) return
-          if (!response.ok) throw new Error("Unable to load notifications")
-          const data = await response.json()
-          const rows: Notification[] = data.notifications.map((item: any) => ({
-            id: item.id,
-            userId: item.userId,
-            type:
-              item.type === "new_inquiry"
-                ? "buyer_inquiry"
-                : item.type === "listing_revision_required"
-                  ? "revision_requested"
-                  : item.type === "inquiry_reply"
-                    ? "seller_response"
-                    : item.type,
-            title: item.title,
-            message: item.body || "",
-            read: item.isRead,
-            createdAt: item.createdAt,
-            linkUrl: item.payload?.listing_id
-              ? `/properties/${item.payload.listing_id}`
-              : undefined,
-          }))
-          if (!cancelled) setNotifications(rows)
-        }),
-      ]
+      const requests: Promise<void>[] = []
       if (restoredUser.roles.includes("BUYER")) {
         requests.push(
-          fetch("/api/buyer/favorites").then(async (response) => {
+          fetchCollection<{ id: string }>("/api/buyer/favorites", "favorites", controller.signal).then(async (items) => {
             if (cancelled) return
-            if (!response.ok) throw new Error("Unable to load favorites")
-            const data = await response.json()
+
             if (!cancelled)
               setFavorites(
-                data.favorites.map((item: { id: string }) => item.id),
+                items.map((item) => item.id),
               )
           }),
         )
@@ -156,11 +193,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         restoredUser.roles.includes("SELLER")
       ) {
         requests.push(
-          fetch("/api/inquiries").then(async (response) => {
+          fetchCollection("/api/inquiries", "inquiries", controller.signal).then(async (items) => {
             if (cancelled) return
-            if (!response.ok) throw new Error("Unable to load inquiries")
-            const data = await response.json()
-            const rows: Inquiry[] = data.inquiries.map((item: any) => ({
+
+            const rows: Inquiry[] = items.map((item: any) => ({
               id: item.id,
               propertyId: item.listingId,
               propertyTitle: item.listings?.title || "Property inquiry",
@@ -221,11 +257,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void loadCollections()
     return () => {
       cancelled = true
+      controller.abort()
     }
-  }, [user?.id])
+  }, [user])
 
   const login = useCallback((u: User) => {
     sessionGeneration.current += 1
+    notificationRequest.current?.abort()
+    currentUserId.current = u.id
+    setNotifications([])
+    setUnreadCount(0)
+    setShowNotifications(false)
     setUser(u)
     setShowLoginModal(false)
   }, [])
@@ -241,9 +283,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     sessionGeneration.current += 1
+    currentUserId.current = undefined
+    notificationRequest.current?.abort()
     setUser(null)
     setFavorites([])
     setNotifications([])
+    setUnreadCount(0)
+    setShowNotifications(false)
     setInquiries([])
     void fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined)
   }, [])
@@ -270,6 +316,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return
       }
       const saved = favorites.includes(propertyId)
+      const generation = sessionGeneration.current
+      const requestKey = `${user.id}:${propertyId}`
+      if (favoriteRequests.current.has(requestKey)) return
+      favoriteRequests.current.add(requestKey)
       try {
         const response = await fetch(
           saved
@@ -282,10 +332,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           },
         )
         if (!response.ok) throw new Error("Unable to update favorites.")
+        if (generation !== sessionGeneration.current || currentUserId.current !== user.id) return
         setFavorites((prev) =>
           saved
             ? prev.filter((id) => id !== propertyId)
-            : [...prev, propertyId],
+            : [...new Set([...prev, propertyId])],
         )
         showToastFn(
           saved
@@ -294,12 +345,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
           "success",
         )
       } catch (error) {
+        if (generation !== sessionGeneration.current || currentUserId.current !== user.id) return
         showToastFn(
           error instanceof Error
             ? error.message
             : "Unable to update favorites.",
           "error",
         )
+      } finally {
+        favoriteRequests.current.delete(requestKey)
       }
     },
     [user, favorites, showToastFn],
@@ -312,40 +366,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const markNotificationRead = useCallback(
     async (id: string) => {
+      const userId = currentUserId.current
+      const generation = sessionGeneration.current
+      if (!userId) return false
       try {
         const response = await fetch(
           `/api/notifications/${encodeURIComponent(id)}/read`,
           { method: "PUT" },
         )
         if (!response.ok) throw new Error("Unable to update notification.")
-        setNotifications((prev) =>
-          prev.map((n) => (n.id === id ? { ...n, read: true } : n)),
-        )
+        if (currentUserId.current !== userId || sessionGeneration.current !== generation) return false
+        await refreshNotifications()
+        return currentUserId.current === userId && sessionGeneration.current === generation
       } catch {
-        showToastFn("Unable to update notification.", "error")
+        if (currentUserId.current === userId && sessionGeneration.current === generation) showToastFn("Unable to update notification.", "error")
+        return false
       }
     },
-    [showToastFn],
+    [showToastFn, refreshNotifications],
   )
 
   const markAllRead = useCallback(async () => {
-    const unread = notifications.filter((notification) => !notification.read)
-    const results = await Promise.all(
-      unread.map((notification) =>
-        fetch(
-          `/api/notifications/${encodeURIComponent(notification.id)}/read`,
-          { method: "PUT" },
-        ),
-      ),
-    )
-    if (results.some((response) => !response.ok)) {
-      showToastFn("Some notifications could not be updated.", "error")
-      return
+    const userId = currentUserId.current
+    const generation = sessionGeneration.current
+    if (!userId) return
+    try {
+      const response = await fetch('/api/notifications/read-all', { method: 'PUT' })
+      if (!response.ok) throw new Error()
+      if (currentUserId.current === userId && sessionGeneration.current === generation) await refreshNotifications()
+    } catch {
+      if (currentUserId.current === userId && sessionGeneration.current === generation) showToastFn('Some notifications could not be updated.', 'error')
     }
-    setNotifications((prev) =>
-      prev.map((notification) => ({ ...notification, read: true })),
-    )
-  }, [notifications, showToastFn])
+  }, [refreshNotifications, showToastFn])
 
   const addInquiry = useCallback(
     async (property: Property, message: string) => {
@@ -443,9 +495,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             inquiry.id === id
               ? {
                   ...inquiry,
-                  reply: data.message.message,
-                  repliedAt: data.message.created_at,
-                  status: "CONTACTED",
+                  ...(user?.roles.includes("SELLER") ? { reply: data.message.message, repliedAt: data.message.created_at, status: "CONTACTED" as const } : {}),
                 }
               : inquiry,
           ),
@@ -459,10 +509,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return false
       }
     },
-    [showToastFn],
+    [showToastFn, user],
   )
-
-  const unreadCount = notifications.filter((n) => !n.read).length
 
   return (
     <AppContext.Provider
@@ -476,6 +524,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         isFavorite,
         notifications,
         unreadCount,
+        notificationsLoading,
+        notificationsError,
+        refreshNotifications,
         markNotificationRead,
         markAllRead,
         showLoginModal,

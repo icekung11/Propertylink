@@ -1,8 +1,8 @@
 "use client";
 import { usePreferences, useFormatters } from "@/context/PreferencesContext";
- /* KPIs â€” Listings */ /* KPIs â€” Users */ /* Listings by category */ /* Admin activity */ /* Recent audit timeline */
-import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+ /* KPIs — Listings */ /* KPIs — Users */ /* Listings by category */ /* Admin activity */ /* Recent audit timeline */
+import { Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   LayoutDashboard,
   Building2,
@@ -19,14 +19,15 @@ import {
   BarChart3,
   Clock,
   PieChart,
+  RefreshCw,
 } from "lucide-react"
 import { useApp } from "../../context/AppContext"
 
 import StatusBadge from "../../components/StatusBadge"
-import type { AdminPermission } from "../../types"
-import OwnerAdminControls from "@/components/OwnerAdminControls"
+import OwnerAdminApplications from "@/components/OwnerAdminApplications"
+import OwnerAdminControls, { type ManagedAdmin } from "@/components/OwnerAdminControls"
 
-type Tab = "dashboard" | "logs"
+type Tab = "dashboard" | "logs" | "applications"
 
 const NAV_ITEMS: {
   id: Tab
@@ -34,26 +35,45 @@ const NAV_ITEMS: {
   icon: React.ComponentType<{ className?: string }>
 }[] = [
   { id: "dashboard", label: "Business Dashboard", icon: LayoutDashboard },
+  { id: "applications", label: "Admin applications", icon: Users },
   { id: "logs", label: "Audit Logs", icon: Activity },
 ]
 
-export default function OwnerDashboard() {
-  const { translateText } = usePreferences();
-  const { formatDate, formatRelativeTime } = useFormatters();
+export default function OwnerPage() {
+  return <Suspense><OwnerDashboard /></Suspense>
+}
 
-  const { user, logout, showToast } = useApp()
+function OwnerDashboard() {
+  const { translateText } = usePreferences();
+  const { formatDateTime, formatRelativeTime } = useFormatters();
+
+  const { user, logout, showToast, refreshNotifications } = useApp()
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const requestedTab = searchParams.get('tab')
+  const applicationId = searchParams.get('application') ?? ''
   const [tab, setTab] = useState<Tab>("dashboard")
+  useEffect(() => {
+    setTab(requestedTab === 'applications' || requestedTab === 'logs' ? requestedTab : 'dashboard')
+  }, [requestedTab, applicationId])
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [showPermModal, setShowPermModal] = useState(false)
+  const managementDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (showPermModal) managementDialog.current?.showModal(); }, [showPermModal]);
   const [dashboard, setDashboard] = useState<Record<string, any> | null>(null)
-  const [admins, setAdmins] = useState<Array<{
-    id: string
-    name: string
-    email: string
-    createdAt: string
-    permissions: AdminPermission[]
-  }>>([])
+  const [admins, setAdmins] = useState<ManagedAdmin[]>([]);
+  const [selectedAdminId, setSelectedAdminId] = useState<string | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const refreshWorkspace = useCallback(() => {
+    setRefreshVersion(value => value + 1)
+    void refreshNotifications()
+  }, [refreshNotifications]);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditRows, setAuditRows] = useState<Array<Record<string, any>>>([]);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState(false);
+  const auditPageSize = 20;
   const [auditLogs, setAuditLogs] = useState<Array<Record<string, any>>>([])
   const [pageLoading, setPageLoading] = useState(true)
   const [pageError, setPageError] = useState(false)
@@ -61,17 +81,19 @@ export default function OwnerDashboard() {
   useEffect(() => {
     if (!user) return
     let cancelled = false
+    const controller = new AbortController();
     setPageLoading(true)
+    setPageError(false)
     Promise.all([
-      fetch("/api/owner/dashboard").then(async (r) => {
+      fetch("/api/owner/dashboard", { signal: controller.signal }).then(async (r) => {
         if (!r.ok) throw new Error()
         return r.json()
       }),
-      fetch("/api/owner/admins").then(async (r) => {
+      fetch("/api/owner/admins", { signal: controller.signal }).then(async (r) => {
         if (!r.ok) throw new Error()
         return r.json()
       }),
-      fetch("/api/owner/audit-logs?limit=100").then(async (r) => {
+      fetch("/api/owner/audit-logs?limit=5", { signal: controller.signal }).then(async (r) => {
         if (!r.ok) throw new Error()
         return r.json()
       }),
@@ -83,7 +105,7 @@ export default function OwnerDashboard() {
           (adminData.admins ?? []).map((admin: any) => ({
             ...admin,
             name: `${admin.firstName} ${admin.lastName}`.trim(),
-            permissions: [],
+            permissions: admin.permissions ?? [],
           })),
         )
         setAuditLogs(logs.logs ?? [])
@@ -96,8 +118,25 @@ export default function OwnerDashboard() {
       })
     return () => {
       cancelled = true
+      controller.abort();
     }
-  }, [user?.id])
+  }, [user, refreshVersion])
+
+  useEffect(() => {
+    if (!user || tab !== 'logs') { setAuditLoading(false); return; }
+    const controller = new AbortController();
+    setAuditLoading(true); setAuditError(false);
+    fetch(`/api/owner/audit-logs?limit=${auditPageSize}&offset=${(auditPage - 1) * auditPageSize}`, { signal: controller.signal })
+      .then(async response => {
+        const data = await response.json(); if (!response.ok) throw new Error();
+        if (controller.signal.aborted) return;
+        const lastPage = Math.max(1, Math.ceil(data.total / auditPageSize));
+        if (auditPage > lastPage) { setAuditPage(lastPage); return; }
+        setAuditRows(data.logs); setAuditTotal(data.total);
+      }).catch(() => { if (!controller.signal.aborted) setAuditError(true); })
+      .finally(() => { if (!controller.signal.aborted) setAuditLoading(false); });
+    return () => controller.abort();
+  }, [user, tab, auditPage, refreshVersion]);
 
   const approvedCount = dashboard?.approvedListings ?? 0
   const pendingCount = dashboard?.pendingListings ?? 0
@@ -105,6 +144,7 @@ export default function OwnerDashboard() {
 
   const handleNav = (id: Tab) => {
     setTab(id)
+    router.replace(`/owner?tab=${id}`, { scroll: false })
     setSidebarOpen(false)
   }
 
@@ -197,10 +237,14 @@ export default function OwnerDashboard() {
           <h1 className="text-lg font-semibold text-[#10243E]">
             {translateText(NAV_ITEMS.find((n) => n.id === tab)?.label)}
           </h1>
+          <button type="button" disabled={pageLoading || auditLoading} onClick={refreshWorkspace}
+            aria-label={translateText('Refresh workspace')} className="ml-auto flex items-center gap-2 rounded-lg border border-[#D9E1EA] px-3 py-2 text-sm text-[#66758A] hover:bg-slate-50 disabled:opacity-50">
+            <RefreshCw className={`h-4 w-4 ${pageLoading ? 'animate-spin' : ''}`} /><span className="hidden sm:inline">{translateText('Refresh')}</span>
+          </button>
           {tab === "dashboard" && (
             <button
-              onClick={() => setShowPermModal(true)}
-              className="ml-auto flex items-center gap-2 px-4 py-2 text-sm border border-[#D9E1EA] rounded-lg text-[#10243E] hover:border-[#1672DC] hover:text-[#1672DC] transition-colors"
+              onClick={() => { setSelectedAdminId(null); setShowPermModal(true); }}
+              className="flex items-center gap-2 px-4 py-2 text-sm border border-[#D9E1EA] rounded-lg text-[#10243E] hover:border-[#1672DC] hover:text-[#1672DC] transition-colors"
             >
               <Shield className="w-4 h-4" aria-hidden="true" />
               {translateText("Manage Admins")}</button>
@@ -216,6 +260,7 @@ export default function OwnerDashboard() {
             <div className="text-sm text-red-600" role="alert">
               {translateText("Unable to load owner workspace data. Retry when the API is available.")}</div>
           )}
+          {tab === "applications" && <OwnerAdminApplications key={applicationId} onChanged={refreshWorkspace} applicationId={applicationId} />}
           {tab === "dashboard" && (
             <>
               {}
@@ -247,7 +292,7 @@ export default function OwnerDashboard() {
                     },
                     {
                       label: "Total Views",
-                      value: "Not tracked",
+                      value: dashboard?.totalViews ?? 0,
                       icon: Eye,
                       color: "text-indigo-600",
                       bg: "bg-indigo-50",
@@ -255,6 +300,7 @@ export default function OwnerDashboard() {
                   ].map(({ label, value, icon: Icon, color, bg }) => (
                     <div
                       key={label}
+                      data-owner-stat={label}
                       className="bg-white rounded-xl border border-[#D9E1EA] p-4"
                     >
                       <div className="flex items-start justify-between mb-2">
@@ -281,6 +327,8 @@ export default function OwnerDashboard() {
                   ))}
                 </div>
               </div>
+
+              <p className="text-xs leading-relaxed text-[#66758A]">{translateText('View counts started when tracking was enabled. Repeat visits from the same browser within 30 minutes are counted once.')}</p>
 
               {}
               <div>
@@ -311,7 +359,7 @@ export default function OwnerDashboard() {
                     },
                     {
                       label: "Audit Events",
-                      value: auditLogs.length,
+                      value: dashboard?.auditEvents ?? 0,
                       icon: Activity,
                       color: "text-rose-600",
                       bg: "bg-rose-50",
@@ -319,6 +367,7 @@ export default function OwnerDashboard() {
                   ].map(({ label, value, icon: Icon, color, bg }) => (
                     <div
                       key={label}
+                      data-owner-stat={label}
                       className="bg-white rounded-xl border border-[#D9E1EA] p-4"
                     >
                       <div className="flex items-start justify-between mb-2">
@@ -362,10 +411,10 @@ export default function OwnerDashboard() {
                         <div key={cat}>
                           <div className="flex items-center justify-between text-sm mb-1.5">
                             <span className="text-[#10243E] font-medium">
-                              {cat}
+                              {translateText(cat)}
                             </span>
                             <span className="text-[#66758A] text-xs">
-                              {count} Â· {pct}%
+                              {count} · {pct}%
                             </span>
                           </div>
                           <div
@@ -402,19 +451,20 @@ export default function OwnerDashboard() {
                         className="flex items-center gap-3 p-3 rounded-lg border border-[#D9E1EA] hover:bg-slate-50 transition-colors"
                       >
                         <div className="w-9 h-9 rounded-full bg-[#102B4B] text-white text-xs font-semibold flex items-center justify-center shrink-0">
-                          {admin.name[6] ?? admin.name[0]}
+                          {admin.name[0]}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="text-sm font-semibold text-[#10243E]">
                             {admin.name}
                           </div>
                           <div className="text-xs text-[#66758A]">
-                            {admin.permissions.length} {translateText("permission")}{admin.permissions.length !== 1 ? translateText("s") : ""} {" " + translateText("Â· Added")}{" "}
-                            {formatDate(admin.createdAt)}
+                            {admin.permissions.length} {translateText("listing permission")}{admin.permissions.length !== 1 ? translateText("s") : ""} · {translateText("Appointed on")}{" "}
+                            {formatDateTime(admin.assignedAt)}
                           </div>
                         </div>
                         <button
-                          disabled
+                          onClick={() => { setSelectedAdminId(admin.id); setShowPermModal(true); }}
+                          aria-label={translateText("Manage {name}", { name: admin.name })}
                           className="text-xs px-2.5 py-1.5 text-[#1672DC] border border-[#1672DC]/30 rounded-lg hover:bg-[#1672DC] hover:text-white transition-colors shrink-0 font-medium"
                         >
                           {translateText("Manage")}</button>
@@ -456,15 +506,15 @@ export default function OwnerDashboard() {
                           <span className="font-semibold">
                             {event.actor_user_email ??
                               event.actor_user_id ??
-                              "System"}
+                              translateText("System")}
                           </span>{" "}
                           <span className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">
-                            {event.action}
+                            {translateText(event.action)}
                           </span>
                         </p>
                         <p className="text-xs text-[#66758A] mt-0.5 truncate">
                           {event.entity_type} {event.entity_id}
-                          {event.reason ? ` â€” "${event.reason}"` : ""}
+                          {event.details?.reason ? ` — "${event.details.reason}"` : ""}
                         </p>
                         <p className="text-xs text-[#66758A]">
                           {formatRelativeTime(event.created_at)}
@@ -485,6 +535,8 @@ export default function OwnerDashboard() {
                 <p className="text-xs text-[#66758A] mt-0.5">
                   {translateText("Read-only audit record. Admins cannot edit or delete these records.")}</p>
               </div>
+              {auditError && <p role="alert" className="p-4 text-sm text-red-600">{translateText('Unable to load audit logs.')}</p>}
+              {auditLoading && <p role="status" className="p-4 text-sm text-[#66758A]">{translateText('Loading audit logs...')}</p>}
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
@@ -493,7 +545,7 @@ export default function OwnerDashboard() {
                         "Actor",
                         "Action",
                         "Entity",
-                        "Before â†’ After",
+                        "Before → After",
                         "IP",
                         "Time",
                         "Reason",
@@ -508,63 +560,73 @@ export default function OwnerDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#D9E1EA]">
-                    {auditLogs.map((event) => (
+                    {auditRows.map((event) => (
                       <tr key={event.id} className="hover:bg-slate-50">
                         <td className="px-4 py-3 text-xs font-semibold text-[#10243E]">
                           {event.actor_user_email ??
                             event.actor_user_id ??
-                            "System"}
+                            translateText("System")}
                         </td>
                         <td className="px-4 py-3 text-xs text-[#66758A] font-mono">
-                          {event.action}
+                          {translateText(event.action)}
                         </td>
                         <td className="px-4 py-3 text-xs text-[#66758A]">
-                          {event.entity_type} Â· {event.entity_id}
+                          {event.entity_type} · {event.entity_id}
                         </td>
                         <td className="px-4 py-3 text-xs">
                           <span className="text-red-600 bg-red-50 px-1.5 py-0.5 rounded">
-                            {event.beforeValue || "â€”"}
+                            {event.details?.before ? translateText(event.details.before) : "—"}
                           </span>
-                          {" â†’ "}
+                          {" → "}
                           <span className="text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">
-                            {event.afterValue || "â€”"}
+                            {event.details?.after ? translateText(event.details.after) : "—"}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-xs text-[#66758A] font-mono">
-                          {event.ipAddress}
+                          {event.ip_address || "—"}
                         </td>
                         <td className="px-4 py-3 text-xs text-[#66758A] whitespace-nowrap">
-                          {formatDate(event.created_at)}
+                          {formatDateTime(event.created_at)}
                         </td>
                         <td className="px-4 py-3 text-xs text-[#66758A] max-w-40 truncate">
-                          {event.reason || "â€”"}
+                          {event.details?.reason || "—"}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+              {!auditLoading && !auditError && auditRows.length === 0 && <p className="py-5 text-center text-sm text-[#66758A]">{translateText('No audit events yet.')}</p>}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D9E1EA] p-4 text-sm text-[#66758A]">
+                <p>{translateText('Audit events: {count}', { count: auditTotal })}</p>
+                <div className="flex items-center gap-3">
+                  <button disabled={auditLoading || auditPage <= 1} onClick={() => setAuditPage(page => page - 1)} className="rounded-lg border border-[#D9E1EA] bg-white px-3 py-2 disabled:opacity-40">{translateText('Previous')}</button>
+                  <span>{translateText('Page {page} of {total}', { page: auditPage, total: Math.max(1, Math.ceil(auditTotal / auditPageSize)) })}</span>
+                  <button disabled={auditLoading || auditPage * auditPageSize >= auditTotal} onClick={() => setAuditPage(page => page + 1)} className="rounded-lg border border-[#D9E1EA] bg-white px-3 py-2 disabled:opacity-40">{translateText('Next')}</button>
+                </div>
+              </div>
+
             </div>
           )}
         </div>
       </div>
 
       {showPermModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
+        <dialog
+          ref={managementDialog}
+          onCancel={event => { event.preventDefault(); setShowPermModal(false); }}
+          className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-xl overflow-visible border-0 bg-transparent p-0 backdrop:bg-black/50"
           aria-label={translateText("Admin management")}
         >
-          <div className="bg-white rounded-xl p-6 w-full max-w-xl max-h-[85vh] overflow-auto">
+          <div className="relative w-full max-w-xl max-h-[85vh] overflow-auto rounded-2xl bg-white p-6 shadow-2xl sm:p-8">
             <button
-              className="float-right"
+              className="absolute right-4 top-4 rounded-lg border border-[#D9E1EA] bg-white px-3 py-1.5 text-xs font-medium text-[#66758A] transition-colors hover:bg-slate-50"
               onClick={() => setShowPermModal(false)}
             >
               {translateText("Close")}</button>
-            <OwnerAdminControls />
+            <OwnerAdminControls key={selectedAdminId ?? "all"} admin={admins.find(admin => admin.id === selectedAdminId)} onChanged={refreshWorkspace} />
           </div>
-        </div>
+        </dialog>
       )}
     </div>
   )

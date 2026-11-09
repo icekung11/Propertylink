@@ -1,4 +1,6 @@
 "use client";
+import HomeLanguageToggle from '@/components/HomeLanguageToggle';
+import NextImage from "next/image";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useEffect, useState } from "react"
 import { useRouter } from 'next/navigation';
@@ -26,7 +28,7 @@ const CATEGORIES: {
   icon: React.ComponentType<{ className?: string }>
   desc: string
 }[] = [
-  { id: "house", label: "Detached House", icon: HomeIcon, desc: "Private living with your own space" },
+  { id: "house", label: "Single House", icon: HomeIcon, desc: "Private living with your own space" },
   { id: "condo", label: "Condominium", icon: Building2, desc: "Urban living near the city" },
   { id: "townhouse", label: "Townhouse", icon: Hotel, desc: "Smart value for growing families" },
   { id: "land", label: "Vacant Land", icon: Trees, desc: "Build your dream from scratch" },
@@ -97,6 +99,7 @@ export default function Home() {
         }}
         aria-label={translateText("Hero section")}
       >
+        <HomeLanguageToggle />
         <div
           className="absolute inset-0 bg-gradient-to-r from-[#102B4B]/90 via-[#102B4B]/75 to-[#102B4B]/40"
           aria-hidden="true"
@@ -289,7 +292,7 @@ export default function Home() {
             </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {featuredLoading ? <div className="col-span-full py-10 text-center text-[#66758A]" role="status">Loading properties…</div> : featuredError ? <div className="col-span-full py-10 text-center text-red-600">Unable to load properties right now.</div> : featuredProperties.length === 0 ? <div className="col-span-full py-10 text-center text-[#66758A]">No approved properties are available yet.</div> : featuredProperties.map((property) => (
+            {featuredLoading ? <div className="col-span-full py-10 text-center text-[#66758A]" role="status">{translateText("Loading properties…")}</div> : featuredError ? <div className="col-span-full py-10 text-center text-red-600">{translateText("Unable to load properties right now.")}</div> : featuredProperties.length === 0 ? <div className="col-span-full py-10 text-center text-[#66758A]">{translateText("No approved properties are available yet.")}</div> : featuredProperties.map((property) => (
               <PropertyCard key={property.id} property={property} />
             ))}
           </div>
@@ -342,7 +345,7 @@ export default function Home() {
                     </div>
                     <div>
                       <div className="text-sm font-semibold text-[#10243E]">
-                        {title}
+                        {translateText(title)}
                       </div>
                       <div className="text-sm text-[#66758A] mt-0.5">
                         {translateText(desc)}
@@ -353,7 +356,7 @@ export default function Home() {
               </div>
             </div>
             <div className="relative">
-              <img
+              <NextImage unoptimized width={1200} height={800}
                 src="https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=700&h=500&fit=crop&auto=format"
                 alt={translateText("Beautiful Thai villa with garden")}
                 className="w-full rounded-2xl shadow-xl object-cover h-80"

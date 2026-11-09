@@ -53,9 +53,7 @@ export default function PasswordForm() {
         (name, index) => (
           <label key={name} className="block text-sm text-[#10243E]">
             {
-              ["Current password", "New password", "Confirm new password"][
-                index
-              ]
+              translateText(["Current password", "New password", "Confirm new password"][index])
             }
             <input
               name={name}

@@ -98,7 +98,7 @@ export default function InquiryList({ inquiries, role, emptyAction }: InquiryLis
       {visible.length === 0 ? (
         <div className="bg-white rounded-xl border border-[#D9E1EA] p-10 text-center">
           <Inbox className="w-10 h-10 text-slate-200 mx-auto mb-3" aria-hidden="true" />
-          <p className="text-sm text-[#66758A]">No inquiries match your filter.</p>
+          <p className="text-sm text-[#66758A]">{translateText("No inquiries match your filter.")}</p>
         </div>
       ) : (
         <div className="space-y-3">

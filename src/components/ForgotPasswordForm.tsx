@@ -55,7 +55,7 @@ export default function ForgotPasswordForm() {
       </label>
       {message && (
         <p role="status" className="text-sm text-emerald-700">
-          {message}
+          {translateText(message)}
         </p>
       )}
       {error && (

@@ -1,4 +1,5 @@
 "use client";
+import NextImage from "next/image";
 import { usePreferences, useFormatters } from "@/context/PreferencesContext";
 
 
@@ -8,7 +9,6 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   ClipboardList,
-  List,
   BarChart3,
   LogOut,
   CheckCircle,
@@ -23,6 +23,7 @@ import {
 import { useApp } from "../../context/AppContext"
 
 import StatusBadge from "../../components/StatusBadge"
+import AdminReports from '@/components/AdminReports'
 import { adaptListing } from "../../lib/property-adapter"
 import type { Property } from "../../types"
 
@@ -41,18 +42,20 @@ export default function AdminWorkspace() {
   const { translateText } = usePreferences();
   const { formatPrice, formatDate, formatRelativeTime } = useFormatters();
 
-  const { user, logout, showToast } = useApp()
+  const { user, logout, showToast, setShowLoginModal } = useApp()
+  const canAccess = !!user && (user.roles.includes('ADMIN') || user.roles.includes('OWNER'))
   const router = useRouter()
   const [tab, setTab] = useState<Tab>("approvals")
   const [queueStatus, setQueueStatus] = useState("PENDING")
   const [permissions, setPermissions] = useState<string[]>([])
+  const [refreshKey, setRefreshKey] = useState(0)
   const HAS_PERMISSION = {
     LISTING_APPROVE: permissions.includes("listing.approve"),
     LISTING_REJECT: permissions.includes("listing.reject"),
     LISTING_HIDE: permissions.includes("listing.hide"),
   }
   useEffect(() => {
-    if (!user) return
+    if (!canAccess) { setPermissions([]); return }
     let cancelled = false
     fetch("/api/admin/permissions")
       .then(async (response) => {
@@ -66,34 +69,37 @@ export default function AdminWorkspace() {
     return () => {
       cancelled = true
     }
-  }, [user?.id])
+  }, [user?.id, canAccess, showToast, refreshKey])
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [selectedListing, setSelectedListing] = useState<string | null>(null)
+  const [previewImage, setPreviewImage] = useState(0)
   const [rejectReason, setRejectReason] = useState("")
   const [showRejectForm, setShowRejectForm] = useState(false)
   const [showRevisionForm, setShowRevisionForm] = useState(false)
   const [showHideConfirm, setShowHideConfirm] = useState(false)
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [actionReason, setActionReason] = useState("")
   const [staleDataWarning, setStaleDataWarning] = useState(false)
   const [pendingListings, setPendingListings] = useState<Property[]>([])
   const [queueLoading, setQueueLoading] = useState(true)
   const [queueError, setQueueError] = useState(false)
-  const [refreshKey, setRefreshKey] = useState(0)
   const [actionLoading, setActionLoading] = useState(false)
   useEffect(() => {
     setShowRejectForm(false)
+    setPreviewImage(0)
     setShowRevisionForm(false)
     setShowHideConfirm(false)
+    setStaleDataWarning(false)
     setActionReason("")
     setRejectReason("")
   }, [selectedListing])
 
   useEffect(() => {
+    if (!canAccess) { setPendingListings([]); return }
     let cancelled = false
+    const controller = new AbortController()
     setQueueLoading(true)
     setQueueError(false)
-    fetch("/api/admin/listings/pending?status=" + queueStatus)
+    fetch("/api/admin/listings/pending?status=" + queueStatus, { signal: controller.signal, cache: 'no-store' })
       .then(async (response) => {
         if (!response.ok) throw new Error("Unable to load moderation queue")
         return response.json()
@@ -110,8 +116,9 @@ export default function AdminWorkspace() {
       })
     return () => {
       cancelled = true
+      controller.abort()
     }
-  }, [refreshKey, queueStatus, user?.id])
+  }, [refreshKey, queueStatus, user?.id, canAccess])
 
   const selectedProp =
     pendingListings.find((p) => p.id === selectedListing) ?? null
@@ -126,7 +133,7 @@ export default function AdminWorkspace() {
     action: "APPROVE" | "REJECT" | "REQUEST_REVISION" | "HIDE",
     reason = "",
   ) => {
-    if (!selectedListing || actionLoading) return
+    if (!selectedListing || !selectedProp || actionLoading || staleDataWarning) return
     setActionLoading(true)
     try {
       const response = await fetch(
@@ -134,10 +141,11 @@ export default function AdminWorkspace() {
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action, reason }),
+          body: JSON.stringify({ action, reason, expectedUpdatedAt: selectedProp.updatedAt }),
         },
       )
       const data = await response.json()
+      if (response.status === 404 || response.status === 409) setStaleDataWarning(true)
       if (!response.ok) throw new Error(data.error || "Moderation failed")
       showToast("Listing updated.", "success")
       setSelectedListing(null)
@@ -158,6 +166,12 @@ export default function AdminWorkspace() {
   }
   const handleApprove = () => moderate("APPROVE")
   const handleReject = () => moderate("REJECT", rejectReason)
+
+  const refreshQueue = () => {
+    setStaleDataWarning(false)
+    setSelectedListing(null)
+    setRefreshKey(key => key + 1)
+  }
 
   const Sidebar = () => (
     <div className="flex flex-col h-full">
@@ -205,6 +219,11 @@ export default function AdminWorkspace() {
     </div>
   )
 
+  if (!canAccess) return <div className="mx-auto max-w-xl p-8 text-center text-[#10243E]">
+    <p>{translateText(user ? 'You do not have access to the Admin workspace.' : 'Sign in with an Admin account to continue.')}</p>
+    {!user && <button className="mt-4 rounded-lg bg-[#1672DC] px-4 py-2 text-white" onClick={() => setShowLoginModal(true)}>{translateText('Login')}</button>}
+  </div>
+
   return (
     <div className="flex min-h-[calc(100vh-64px)] bg-[#F5F8FC]">
       {sidebarOpen && (
@@ -250,7 +269,7 @@ export default function AdminWorkspace() {
           </h1>
         </div>
 
-        <div className="px-4 pt-4 flex gap-2">
+        {tab === 'approvals' && <div className="px-4 pt-4 flex flex-wrap gap-2">
           <button
             onClick={() => {
               setQueueStatus("PENDING")
@@ -269,7 +288,8 @@ export default function AdminWorkspace() {
             className="px-3 py-2 border rounded-lg"
           >
             {translateText("Published listings")}</button>
-        </div>
+          <button onClick={refreshQueue} disabled={queueLoading || actionLoading} aria-label={translateText('Refresh review queue')} className="flex items-center gap-2 rounded-lg border border-[#D9E1EA] bg-white px-3 py-2 text-sm disabled:opacity-50"><RefreshCw className="h-4 w-4" />{translateText('Refresh')}</button>
+        </div>}
         <div className="p-4 lg:p-6 space-y-5">
           {tab === "approvals" && (
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
@@ -278,9 +298,9 @@ export default function AdminWorkspace() {
                 <div className="bg-white rounded-xl border border-[#D9E1EA] overflow-hidden">
                   <div className="p-4 border-b border-[#D9E1EA] bg-amber-50">
                     <h2 className="font-semibold text-[#10243E]">
-                      {translateText("Review Queue")}</h2>
+                      {translateText(queueStatus === 'PENDING' ? "Review Queue" : 'Published listings')}</h2>
                     <p className="text-xs text-amber-700 mt-0.5 font-medium">
-                      {pendingListings.length} {translateText("listing")}{pendingListings.length !== 1 ? translateText("s") : ""} {translateText("awaiting review")}</p>
+                      {translateText(queueStatus === 'PENDING' ? '{count} listings awaiting review' : '{count} published listings', { count: pendingListings.length })}</p>
                   </div>
                   <div className="divide-y divide-[#D9E1EA]">
                     {queueLoading ? (
@@ -288,14 +308,14 @@ export default function AdminWorkspace() {
                         className="py-12 text-center text-sm text-[#66758A]"
                         role="status"
                       >
-                        Loading review queueâ€¦
+                        {translateText("Loading review queue…")}
                       </div>
                     ) : queueError ? (
                       <div
                         className="py-12 text-center text-sm text-red-600"
                         role="alert"
                       >
-                        Unable to load review queue.
+                        {translateText("Unable to load review queue.")}
                       </div>
                     ) : pendingListings.length === 0 ? (
                       <div className="py-12 text-center">
@@ -304,7 +324,7 @@ export default function AdminWorkspace() {
                           aria-hidden="true"
                         />
                         <p className="text-sm text-[#66758A]">
-                          All listings reviewed.
+                          {translateText("All listings reviewed.")}
                         </p>
                       </div>
                     ) : (
@@ -322,7 +342,7 @@ export default function AdminWorkspace() {
                               : "border-l-4 border-transparent"
                           }`}
                         >
-                          <img
+                          <NextImage unoptimized width={1200} height={800}
                             src={p.coverImage}
                             alt=""
                             className="w-14 h-11 rounded-lg object-cover bg-slate-100 shrink-0"
@@ -335,10 +355,10 @@ export default function AdminWorkspace() {
                               {p.reference}
                             </div>
                             <div className="text-xs text-[#66758A]">
-                              {p.sellerName} Â· {formatPrice(p.price)}
+                              {p.sellerName} · {formatPrice(p.price)}
                             </div>
                             <div className="text-xs text-[#66758A] mt-1">
-                              Submitted {formatRelativeTime(p.updatedAt)}
+                              {translateText("Submitted")} {p.submittedAt ? formatRelativeTime(p.submittedAt) : '—'}
                             </div>
                           </div>
                         </button>
@@ -359,10 +379,10 @@ export default function AdminWorkspace() {
                       />
                     </div>
                     <p className="font-medium text-[#10243E] mb-1">
-                      No listing selected
+                      {translateText("No listing selected")}
                     </p>
                     <p className="text-sm">
-                      Select a listing from the queue to begin your review.
+                      {translateText("Select a listing from the queue to begin your review.")}
                     </p>
                   </div>
                 ) : (
@@ -380,34 +400,39 @@ export default function AdminWorkspace() {
                             aria-hidden="true"
                           />
                           <span>
-                            This listing has been updated. Refresh before taking
-                            another action.
+                            {translateText("This listing has been updated. Refresh before taking another action.")}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <button
-                            onClick={() => setStaleDataWarning(false)}
+                            onClick={refreshQueue}
                             className="flex items-center gap-1.5 text-xs bg-red-600 text-white px-3 py-1.5 rounded-lg hover:bg-red-700"
                           >
                             <RefreshCw className="w-3 h-3" aria-hidden="true" />{" "}
-                            Refresh
+                            {translateText("Refresh")}
                           </button>
                           <button
                             onClick={() => setStaleDataWarning(false)}
                             className="text-xs text-red-600 hover:underline"
                           >
-                            Dismiss
+                            {translateText("Dismiss")}
                           </button>
                         </div>
                       </div>
                     )}
 
                     <div className="p-5 space-y-5">
-                      <img
-                        src={selectedProp.coverImage}
+                      <NextImage unoptimized width={1200} height={800}
+                        src={selectedProp.images[previewImage] || selectedProp.coverImage}
                         alt={selectedProp.title}
                         className="w-full h-52 object-cover rounded-xl bg-slate-100"
                       />
+                      {selectedProp.images.length > 1 && <div className="flex gap-2 overflow-x-auto pb-1" aria-label={translateText('Listing photos')}>
+                        {selectedProp.images.map((image, index) => <button key={`${image}-${index}`} onClick={() => setPreviewImage(index)} aria-pressed={previewImage === index}
+                          aria-label={translateText('View photo {number}', { number: index + 1 })} className={`shrink-0 overflow-hidden rounded-lg border-2 ${previewImage === index ? 'border-[#1672DC]' : 'border-transparent'}`}>
+                          <NextImage unoptimized width={96} height={72} src={image} alt="" className="h-14 w-20 object-cover" />
+                        </button>)}
+                      </div>}
                       <div>
                         <div className="flex items-center gap-2 mb-2 flex-wrap">
                           <StatusBadge status={selectedProp.status} />
@@ -419,7 +444,7 @@ export default function AdminWorkspace() {
                           {selectedProp.title}
                         </h2>
                         <p className="text-sm text-[#66758A] mt-0.5">
-                          {selectedProp.location.displayAddress} Â·{" "}
+                          {selectedProp.location.displayAddress} ·{" "}
                           {selectedProp.category}
                         </p>
                         <p className="text-2xl font-bold text-[#1672DC] mt-2">
@@ -427,10 +452,13 @@ export default function AdminWorkspace() {
                         </p>
                       </div>
 
+                      <div><h3 className="mb-2 text-sm font-semibold text-[#10243E]">{translateText('Description')}</h3>
+                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[#66758A]">{selectedProp.description || '—'}</p></div>
+
                       <dl className="grid grid-cols-2 gap-3 text-sm bg-slate-50 rounded-lg p-3 border border-[#D9E1EA]">
                         <div>
                           <dt className="text-xs text-[#66758A] font-medium">
-                            Seller
+                            {translateText("Seller")}
                           </dt>
                           <dd className="font-semibold text-[#10243E]">
                             {selectedProp.sellerName}
@@ -438,16 +466,16 @@ export default function AdminWorkspace() {
                         </div>
                         <div>
                           <dt className="text-xs text-[#66758A] font-medium">
-                            Submitted
+                            {translateText("Submitted")}
                           </dt>
                           <dd className="font-semibold text-[#10243E]">
-                            {formatDate(selectedProp.updatedAt)}
+                            {selectedProp.submittedAt ? formatDate(selectedProp.submittedAt) : '—'}
                           </dd>
                         </div>
                         {selectedProp.bedrooms !== undefined && (
                           <div>
                             <dt className="text-xs text-[#66758A] font-medium">
-                              Bedrooms
+                              {translateText("Bedrooms")}
                             </dt>
                             <dd className="font-semibold text-[#10243E]">
                               {selectedProp.bedrooms}
@@ -457,10 +485,10 @@ export default function AdminWorkspace() {
                         {selectedProp.usableArea && (
                           <div>
                             <dt className="text-xs text-[#66758A] font-medium">
-                              Area
+                              {translateText("Area")}
                             </dt>
                             <dd className="font-semibold text-[#10243E]">
-                              {selectedProp.usableArea} mÂ²
+                              {selectedProp.usableArea} {translateText("m²")}
                             </dd>
                           </div>
                         )}
@@ -469,7 +497,7 @@ export default function AdminWorkspace() {
                       {}
                       <div className="bg-[#F5F8FC] rounded-lg p-4 border border-[#D9E1EA]">
                         <h3 className="text-sm font-semibold text-[#10243E] mb-3">
-                          Required Data Checklist
+                          {translateText("Required Data Checklist")}
                         </h3>
                         <div className="grid grid-cols-2 gap-2">
                           {[
@@ -479,7 +507,7 @@ export default function AdminWorkspace() {
                             ["Category", !!selectedProp.category],
                             ["Location", !!selectedProp.location],
                             ["Seller", !!selectedProp.sellerName],
-                            ["Photos", selectedProp.images.length > 0],
+                            ["At least 3 photos", selectedProp.images.length >= 3],
                           ].map(([label, ok]) => (
                             <div
                               key={label as string}
@@ -493,7 +521,7 @@ export default function AdminWorkspace() {
                                 }`}
                                 aria-hidden="true"
                               >
-                                {ok ? "âœ“" : "âœ—"}
+                                {ok ? "✓" : "✗"}
                               </span>
                               <span
                                 className={`text-sm ${
@@ -502,7 +530,7 @@ export default function AdminWorkspace() {
                                     : "text-red-600 font-medium"
                                 }`}
                               >
-                                {label as string}
+                                {translateText(label as string)}
                               </span>
                             </div>
                           ))}
@@ -515,20 +543,21 @@ export default function AdminWorkspace() {
                         !showHideConfirm && (
                           <div className="border-t border-[#D9E1EA] pt-4">
                             <p className="text-xs text-[#66758A] font-medium mb-3 uppercase tracking-wide">
-                              Review Actions
+                              {translateText("Review Actions")}
                             </p>
                             <div className="flex flex-wrap gap-2">
                               {queueStatus === "PENDING" &&
                                 HAS_PERMISSION.LISTING_APPROVE && (
                                   <button
                                     onClick={handleApprove}
+                                    disabled={actionLoading || staleDataWarning}
                                     className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-xl hover:bg-emerald-700 transition-colors"
                                   >
                                     <CheckCircle
                                       className="w-4 h-4"
                                       aria-hidden="true"
                                     />
-                                    Approve
+                                    {translateText("Approve")}
                                   </button>
                                 )}
                               {queueStatus === "PENDING" &&
@@ -541,7 +570,7 @@ export default function AdminWorkspace() {
                                       className="w-4 h-4"
                                       aria-hidden="true"
                                     />
-                                    Reject
+                                    {translateText("Reject")}
                                   </button>
                                 )}
                               {queueStatus === "PENDING" &&
@@ -556,7 +585,7 @@ export default function AdminWorkspace() {
                                       className="w-4 h-4"
                                       aria-hidden="true"
                                     />
-                                    Needs Revision
+                                    {translateText("Needs Revision")}
                                   </button>
                                 )}
                             </div>
@@ -571,18 +600,18 @@ export default function AdminWorkspace() {
                                       className="w-3.5 h-3.5"
                                       aria-hidden="true"
                                     />{" "}
-                                    Hide
+                                    {translateText("Hide")}
                                   </button>
                                 )}
                               <button
-                                onClick={() => setRefreshKey((key) => key + 1)}
+                                onClick={refreshQueue}
                                 className="flex items-center gap-1.5 px-3 py-2 border border-[#D9E1EA] text-[#66758A] text-xs font-medium rounded-lg hover:bg-slate-50 transition-colors"
                               >
                                 <RefreshCw
                                   className="w-3.5 h-3.5"
                                   aria-hidden="true"
                                 />{" "}
-                                Refresh
+                                {translateText("Refresh")}
                               </button>
                             </div>
                           </div>
@@ -595,17 +624,17 @@ export default function AdminWorkspace() {
                               className="w-4 h-4 text-red-500"
                               aria-hidden="true"
                             />
-                            Rejection Reason{" "}
+                            {translateText("Rejection Reason")}{" "}
                             <span className="text-red-500">*</span>
                           </h3>
                           <p className="text-xs text-[#66758A] mb-2">
-                            This message will be sent to the seller.
+                            {translateText("This message will be sent to the seller.")}
                           </p>
                           <textarea
                             rows={3}
                             value={rejectReason}
                             onChange={(e) => setRejectReason(e.target.value)}
-                            placeholder="Provide a clear reason for rejection so the seller can improve their listing..."
+                            placeholder={translateText("Provide a clear reason for rejection so the seller can improve their listing...")}
                             className="w-full px-3 py-2 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-[#E5484D] focus:ring-2 focus:ring-red-100 resize-none"
                           />
                           <div className="flex gap-2 mt-3">
@@ -613,13 +642,14 @@ export default function AdminWorkspace() {
                               onClick={() => setShowRejectForm(false)}
                               className="flex-1 py-2.5 border border-[#D9E1EA] text-[#10243E] text-sm rounded-xl hover:bg-slate-50"
                             >
-                              Cancel
+                              {translateText("Cancel")}
                             </button>
                             <button
                               onClick={handleReject}
+                              disabled={actionLoading || staleDataWarning || !rejectReason.trim() || rejectReason.length > 2000}
                               className="flex-1 py-2.5 bg-red-600 text-white text-sm font-semibold rounded-xl hover:bg-red-700"
                             >
-                              Confirm Rejection
+                              {translateText("Confirm Rejection")}
                             </button>
                           </div>
                         </div>
@@ -632,12 +662,11 @@ export default function AdminWorkspace() {
                               className="w-4 h-4 text-amber-500"
                               aria-hidden="true"
                             />
-                            Revision Instructions{" "}
+                            {translateText("Revision Instructions")}{" "}
                             <span className="text-red-500">*</span>
                           </h3>
                           <p className="text-xs text-[#66758A] mb-2">
-                            Describe exactly what the seller needs to fix or
-                            improve.
+                            {translateText("Describe exactly what the seller needs to fix or improve.")}
                           </p>
                           <textarea
                             value={actionReason}
@@ -645,7 +674,7 @@ export default function AdminWorkspace() {
                               setActionReason(event.target.value)
                             }
                             rows={3}
-                            placeholder="e.g. Please add more interior photos. The price seems unusually high â€” please add justification in the description."
+                            placeholder={translateText("e.g. Please add more interior photos. The price seems unusually high — please add justification in the description.")}
                             className="w-full px-3 py-2 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-50 resize-none"
                           />
                           <div className="flex gap-2 mt-3">
@@ -653,16 +682,16 @@ export default function AdminWorkspace() {
                               onClick={() => setShowRevisionForm(false)}
                               className="flex-1 py-2.5 border border-[#D9E1EA] text-[#10243E] text-sm rounded-xl hover:bg-slate-50"
                             >
-                              Cancel
+                              {translateText("Cancel")}
                             </button>
                             <button
-                              disabled={actionLoading}
+                              disabled={actionLoading || staleDataWarning || !actionReason.trim() || actionReason.length > 2000}
                               onClick={() =>
                                 moderate("REQUEST_REVISION", actionReason)
                               }
                               className="flex-1 py-2.5 bg-amber-500 text-white text-sm font-semibold rounded-xl hover:bg-amber-600"
                             >
-                              Send to Seller
+                              {translateText("Send to Seller")}
                             </button>
                           </div>
                         </div>
@@ -671,13 +700,13 @@ export default function AdminWorkspace() {
                       {showHideConfirm && (
                         <div className="pt-2 border-t border-[#D9E1EA]">
                           <h3 className="text-sm font-semibold text-[#10243E] mb-2">
-                            Hide Reason <span className="text-red-500">*</span>
+                            {translateText("Hide Reason")} <span className="text-red-500">*</span>
                           </h3>
                           <textarea
                             rows={2}
                             value={actionReason}
                             onChange={(e) => setActionReason(e.target.value)}
-                            placeholder="Reason for hiding this listing..."
+                            placeholder={translateText("Reason for hiding this listing...")}
                             className="w-full px-3 py-2 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-[#1672DC] resize-none"
                           />
                           <div className="flex gap-2 mt-3">
@@ -685,7 +714,7 @@ export default function AdminWorkspace() {
                               onClick={() => setShowHideConfirm(false)}
                               className="flex-1 py-2.5 border border-[#D9E1EA] text-sm rounded-xl hover:bg-slate-50"
                             >
-                              Cancel
+                              {translateText("Cancel")}
                             </button>
                             <button
                               onClick={() => {
@@ -693,9 +722,10 @@ export default function AdminWorkspace() {
                                   return showToast("Reason required.", "error")
                                 void moderate("HIDE", actionReason)
                               }}
+                              disabled={actionLoading || staleDataWarning || !actionReason.trim() || actionReason.length > 2000}
                               className="flex-1 py-2.5 bg-slate-700 text-white text-sm font-semibold rounded-xl hover:bg-slate-800"
                             >
-                              Confirm Hide
+                              {translateText("Confirm Hide")}
                             </button>
                           </div>
                         </div>
@@ -707,45 +737,7 @@ export default function AdminWorkspace() {
             </div>
           )}
 
-          {tab === "reports" && (
-            <div className="space-y-5">
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                {[
-                  {
-                    label: "Pending Review",
-                    count: pendingListings.length,
-                    color: "text-amber-600",
-                    bg: "bg-amber-50",
-                    icon: ClipboardList,
-                  },
-                ].map(({ label, count, color, bg, icon: Icon }) => (
-                  <div
-                    key={label}
-                    className="bg-white rounded-xl border border-[#D9E1EA] p-4 text-center"
-                  >
-                    <div
-                      className={`w-10 h-10 ${bg} rounded-xl flex items-center justify-center mx-auto mb-2`}
-                    >
-                      <Icon className={`w-5 h-5 ${color}`} aria-hidden="true" />
-                    </div>
-                    <div className="text-2xl font-bold text-[#10243E]">
-                      {count}
-                    </div>
-                    <div className="text-xs text-[#66758A] mt-0.5">{translateText(label)}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="bg-white rounded-xl border border-[#D9E1EA] p-5">
-                <h2 className="font-semibold text-[#10243E] mb-4">
-                  {translateText("Recent Admin Actions")}</h2>
-                <div className="space-y-2.5">
-                  <p className="text-sm text-[#66758A]">
-                    {translateText("Audit activity is not available from the current API.")}</p>
-                </div>
-              </div>
-            </div>
-          )}
+          {tab === "reports" && <AdminReports refreshKey={refreshKey} />}
         </div>
       </div>
     </div>

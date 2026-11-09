@@ -1,6 +1,7 @@
 "use client";
+import NextImage from "next/image";
 import { usePreferences, useFormatters } from "@/context/PreferencesContext";
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -12,18 +13,32 @@ import PropertyCard from '../../../components/PropertyCard';
 import StatusBadge from '../../../components/StatusBadge';
 import { useApp } from '../../../context/AppContext';
 import { adaptListing } from '../../../lib/property-adapter';
+import { useListingTranslation } from '@/context/useListingTranslation';
 
 import type { Property } from '../../../types';
 
 export default function PropertyDetail() {
   const { translateText } = usePreferences();
-  const { formatDate, formatPrice } = useFormatters();
+  const { formatDate, formatPrice, formatLocation } = useFormatters();
 
   const { id } = useParams<{ id: string }>();
   const { isFavorite, toggleFavorite, showToast, user, setShowLoginModal, addInquiry } = useApp();
   const router = useRouter();
 
   const [property, setProperty] = useState<Property | null>(null);
+  const translated = useListingTranslation(property?.id ?? '', property?.title ?? '', property?.description ?? '', property?.updatedAt ?? '');
+  const recordedView = useRef('');
+  useEffect(() => {
+    if (!property?.id || property.status !== 'APPROVED' || recordedView.current === property.id) return;
+    const listingId = property.id;
+    recordedView.current = listingId;
+    void fetch(`/api/listings/${encodeURIComponent(listingId)}/view`, { method: 'POST' })
+      .then(async response => {
+        if (!response.ok) return;
+        const data = await response.json();
+        if (Number.isSafeInteger(data.viewCount)) setProperty(current => current?.id === listingId ? { ...current, views: data.viewCount } : current);
+      }).catch(() => undefined);
+  }, [property?.id, property?.status]);
   const [similar, setSimilar] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -35,6 +50,9 @@ export default function PropertyDetail() {
   const [msgError, setMsgError] = useState('');
   const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
   const [revealingPhone, setRevealingPhone] = useState(false);
+  const phoneRequestContext = useRef('');
+  phoneRequestContext.current = `${user?.id ?? ''}:${id}`;
+  useEffect(() => { setRevealedPhone(null); setRevealingPhone(false); }, [user?.id, id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,13 +99,14 @@ export default function PropertyDetail() {
     if (!user) { setShowLoginModal(true); return; }
     if (!user.roles.includes('BUYER')) { showToast('Only buyer accounts can reveal seller phone numbers.', 'error'); return; }
     setRevealingPhone(true);
+    const requestContext = phoneRequestContext.current;
     try {
       const response = await fetch(`/api/listings/${encodeURIComponent(property.id)}/reveal-phone`, {method:'POST'});
       const data = await response.json();
       if (!response.ok || !data.phone) throw new Error(data.error || 'Unable to load contact phone.');
-      setRevealedPhone(data.phone);
+      if (requestContext === phoneRequestContext.current) setRevealedPhone(data.phone);
     } catch (error) { showToast(error instanceof Error ? error.message : 'Unable to load contact phone.', 'error'); }
-    finally { setRevealingPhone(false); }
+    finally { if (requestContext === phoneRequestContext.current) setRevealingPhone(false); }
   };
   const handleShare = () => {
     navigator.clipboard.writeText(window.location.href).then(() => {
@@ -105,7 +124,7 @@ export default function PropertyDetail() {
         <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <Link href="/properties" className="hover:text-[#1672DC] transition-colors">{translateText("Properties")}</Link>
         <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        <span className="text-[#10243E] font-medium truncate max-w-[200px]">{property.title}</span>
+        <span className="text-[#10243E] font-medium truncate max-w-[200px]">{translated.title}</span>
       </nav>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
@@ -117,13 +136,13 @@ export default function PropertyDetail() {
               className="relative bg-slate-100 rounded-xl overflow-hidden cursor-pointer h-64 sm:h-80 md:h-96"
               onClick={() => setShowGallery(true)}
               role="button"
-              aria-label={`Open gallery, photo ${galleryIndex + 1} of ${property.images.length}`}
+              aria-label={translateText('Open gallery, photo {current} of {total}', { current: galleryIndex + 1, total: property.images.length })}
               tabIndex={0}
               onKeyDown={(e) => e.key === 'Enter' && setShowGallery(true)}
             >
-              <img
+              <NextImage unoptimized width={1200} height={800}
                 src={property.images[galleryIndex] || property.coverImage}
-                alt={`${property.title} — photo ${galleryIndex + 1}`}
+                alt={translateText('{title} — photo {number}', { title: translated.title, number: galleryIndex + 1 })}
                 className="w-full h-full object-cover"
               />
               <div className="absolute bottom-3 right-3 bg-black/60 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-sm">
@@ -154,13 +173,13 @@ export default function PropertyDetail() {
                   <button
                     key={i}
                     onClick={() => setGalleryIndex(i)}
-                    aria-label={`Photo ${i + 1}`}
+                    aria-label={translateText('Photo {number}', { number: i + 1 })}
                     aria-pressed={galleryIndex === i}
                     className={`shrink-0 w-20 h-14 rounded-lg overflow-hidden bg-slate-100 border-2 transition-all ${
                       galleryIndex === i ? 'border-[#1672DC] ring-1 ring-[#1672DC]/30' : 'border-transparent hover:border-[#D9E1EA]'
                     }`}
                   >
-                    <img src={img} alt="" className="w-full h-full object-cover" />
+                    <NextImage unoptimized width={1200} height={800} src={img} alt="" className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>
@@ -173,21 +192,21 @@ export default function PropertyDetail() {
               <StatusBadge status={property.status} />
               <span className="text-xs text-[#66758A] font-mono bg-slate-100 px-2 py-1 rounded">{property.reference}</span>
             </div>
-            <h1 className="text-2xl md:text-3xl font-bold text-[#10243E] leading-tight mb-3">{property.title}</h1>
+            <h1 className="text-2xl md:text-3xl font-bold text-[#10243E] leading-tight mb-3">{translated.title}</h1>
             <div className="flex items-center gap-1.5 text-[#66758A] text-sm mb-4">
               <MapPin className="w-4 h-4 shrink-0 text-[#1672DC]" aria-hidden="true" />
-              {property.location.displayAddress}
+              {formatLocation(property.location.displayAddress)}
             </div>
             <div className="text-3xl font-bold text-[#1672DC]">{formatPrice(property.price)}</div>
             <div className="flex items-center gap-4 mt-3 text-xs text-[#66758A]">
               <span className="flex items-center gap-1">
                 <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                {property.views === undefined ? translateText("Views not tracked") : `${property.views} views`}
+                {property.views === undefined ? translateText("Views not tracked") : translateText('{count} views', { count: property.views })}
               </span>
               {property.publishedAt && (
                 <span className="flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-                  {translateText("Listed")}{formatDate(property.publishedAt)}
+                  {translateText("Listed")} {formatDate(property.publishedAt)}
                 </span>
               )}
             </div>
@@ -221,7 +240,7 @@ export default function PropertyDetail() {
                 <div className="bg-white rounded-xl border border-[#D9E1EA] p-4 text-center">
                   <Maximize2 className="w-5 h-5 text-[#66758A] mx-auto mb-2" aria-hidden="true" />
                   <div className="font-bold text-[#10243E] text-lg">{property.landArea}</div>
-                  <div className="text-xs text-[#66758A] mt-0.5">{translateText("Land m²")}</div>
+                  <div className="text-xs text-[#66758A] mt-0.5">{translateText("Land area (sq. wah)")}</div>
                 </div>
               )}
               {property.parking !== undefined && (
@@ -237,7 +256,7 @@ export default function PropertyDetail() {
           {/* Description */}
           <div className="bg-white rounded-xl border border-[#D9E1EA] p-5 md:p-6">
             <h2 className="font-semibold text-[#10243E] text-base mb-3">{translateText("Description")}</h2>
-            <p className="text-[#66758A] text-sm leading-relaxed whitespace-pre-line">{property.description}</p>
+            <p className="text-[#66758A] text-sm leading-relaxed whitespace-pre-line">{translated.description}</p>
           </div>
 
           {/* Features */}
@@ -261,28 +280,29 @@ export default function PropertyDetail() {
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3.5">
               {[
                 ['Reference', property.reference],
-                ['Category', property.category],
-                ['Province', property.location.province],
-                ['District', property.location.district],
+                ['Category', translateText(property.category)],
+                ['Province', formatLocation(property.location.province)],
+                ['District', formatLocation(property.location.district)],
                 ['Postal Code', property.location.postalCode],
                 property.publishedAt ? ['Published', formatDate(property.publishedAt)] : null,
                 property.approvedBy ? ['Reviewed by', property.approvedBy] : null,
               ].filter((x): x is [string, string] => x !== null).map(([label, value]) => (
                 <div key={label as string} className="flex flex-col">
-                  <dt className="text-xs text-[#66758A] font-medium">{label as string}</dt>
+                  <dt className="text-xs text-[#66758A] font-medium">{translateText(label as string)}</dt>
                   <dd className="text-sm text-[#10243E] font-medium mt-0.5">{value as string}</dd>
                 </div>
               ))}
             </dl>
           </div>
 
-          {/* Map placeholder */}
+          {/* Search the displayed address; listings do not provide verified coordinates. */}
           <div className="bg-white rounded-xl border border-[#D9E1EA] p-5 md:p-6">
             <h2 className="font-semibold text-[#10243E] text-base mb-4">{translateText("Location")}</h2>
             <div className="bg-[#F5F8FC] rounded-lg h-48 flex flex-col items-center justify-center text-[#66758A] text-sm gap-2 border border-[#D9E1EA]">
               <MapPin className="w-6 h-6 text-[#1672DC]" aria-hidden="true" />
-              <span className="font-medium text-[#10243E]">{property.location.displayAddress}</span>
-              <span className="text-xs text-[#66758A]">{property.location.district}, {property.location.province} {property.location.postalCode}</span>
+              <span className="font-medium text-[#10243E]">{formatLocation(property.location.displayAddress)}</span>
+              <span className="text-xs text-[#66758A]">{[formatLocation(property.location.district), formatLocation(property.location.province)].filter(Boolean).join(', ')} {property.location.postalCode}</span>
+              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([property.location.displayAddress, property.location.district, property.location.province, property.location.postalCode].filter(Boolean).join(' '))}`} target="_blank" rel="noopener noreferrer" className="text-[#1672DC] underline">{translateText('Search address on map')}</a>
             </div>
           </div>
         </div>
@@ -296,7 +316,7 @@ export default function PropertyDetail() {
               <div className="flex items-center gap-3 text-xs text-[#66758A]">
                 <span className="flex items-center gap-1">
                   <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                  {property.views === undefined ? translateText("Views not tracked") : `${property.views} views`}
+                  {property.views === undefined ? translateText("Views not tracked") : translateText('{count} views', { count: property.views })}
                 </span>
                 {property.publishedAt && (
                   <span className="flex items-center gap-1">
@@ -310,7 +330,7 @@ export default function PropertyDetail() {
             <div className="flex gap-2">
               <button
                 onClick={() => toggleFavorite(property.id)}
-                aria-label={saved ? 'Remove from favorites' : 'Save to favorites'}
+                aria-label={translateText(saved ? 'Remove from favorites' : 'Save to favorites')}
                 className={`flex-1 py-2.5 flex items-center justify-center gap-2 text-sm font-medium rounded-xl border transition-colors ${
                   saved ? 'bg-red-50 text-red-600 border-red-200' : 'border-[#D9E1EA] text-[#10243E] hover:border-[#1672DC] hover:text-[#1672DC]'
                 }`}
@@ -431,7 +451,7 @@ export default function PropertyDetail() {
               </div>
               <div className="flex items-center justify-between">
                 <dt className="text-sm text-[#66758A]">{translateText("Location")}</dt>
-                <dd className="text-sm font-medium text-[#10243E]">{property.location.province}</dd>
+                <dd className="text-sm font-medium text-[#10243E]">{formatLocation(property.location.province)}</dd>
               </div>
               {property.usableArea && (
                 <div className="flex items-center justify-between">
@@ -468,25 +488,25 @@ export default function PropertyDetail() {
               {!inquirySent ? (
                 <>
                   <div className="flex items-center gap-3 p-3 bg-[#F5F8FC] rounded-lg border border-[#D9E1EA] mb-4">
-                    <img src={property.coverImage} alt="" className="w-12 h-10 rounded-lg object-cover shrink-0" />
+                    <NextImage unoptimized width={1200} height={800} src={property.coverImage} alt="" className="w-12 h-10 rounded-lg object-cover shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-sm font-medium text-[#10243E] truncate">{property.title}</div>
+                      <div className="text-sm font-medium text-[#10243E] truncate">{translated.title}</div>
                       <div className="text-xs text-[#1672DC] font-semibold">{formatPrice(property.price)}</div>
                     </div>
                   </div>
                   <div className="mb-4">
                     <label htmlFor="inquiry-msg" className="block text-sm font-medium text-[#10243E] mb-1.5">
-                      Your Message <span className="text-red-500">*</span>
+                      {translateText("Your Message")} <span className="text-red-500">*</span>
                     </label>
                     <textarea
                       id="inquiry-msg"
                       rows={4}
                       value={inquiryMsg}
                       onChange={(e) => { setInquiryMsg(e.target.value); setMsgError(''); }}
-                      placeholder="Hello, I'm interested in this property. Could we arrange a viewing?"
+                      placeholder={translateText("Hello, I'm interested in this property. Could we arrange a viewing?")}
                       className="w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-[#1672DC] focus:ring-2 focus:ring-[#1672DC]/20 resize-none"
                     />
-                    {msgError && <p className="text-xs text-red-600 mt-1">{msgError}</p>}
+                    {msgError && <p className="text-xs text-red-600 mt-1">{translateText(msgError)}</p>}
                   </div>
                   <button
                     onClick={async () => {
@@ -496,7 +516,7 @@ export default function PropertyDetail() {
                     }}
                     className="w-full py-3 bg-[#1672DC] text-white font-semibold rounded-xl hover:bg-[#125BB8] transition-colors"
                   >
-                    Send Inquiry
+                    {translateText("Send Inquiry")}
                   </button>
                 </>
               ) : (
@@ -504,22 +524,22 @@ export default function PropertyDetail() {
                   <div className="w-14 h-14 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-3">
                     <CheckCircle className="w-7 h-7 text-emerald-600" aria-hidden="true" />
                   </div>
-                  <h3 className="font-semibold text-[#10243E] mb-1">Inquiry Sent!</h3>
+                  <h3 className="font-semibold text-[#10243E] mb-1">{translateText("Inquiry Sent!")}</h3>
                   <p className="text-sm text-[#66758A] mb-5">
-                    Your message has been sent to <strong>{property.sellerName}</strong>. They will respond shortly.
+                    {translateText("Your message has been sent to")} <strong>{property.sellerName}</strong>{translateText(". They will respond shortly.")}
                   </p>
                   <div className="flex gap-3">
                     <button
                       onClick={() => setShowInquiry(false)}
                       className="flex-1 py-2.5 border border-[#D9E1EA] text-sm font-medium rounded-xl hover:bg-slate-50 transition-colors"
                     >
-                      Close
+                      {translateText("Close")}
                     </button>
                     <button
                       onClick={() => { setShowInquiry(false); router.push('/buyer?tab=inquiries'); }}
                       className="flex-1 py-2.5 bg-[#1672DC] text-white text-sm font-semibold rounded-xl hover:bg-[#125BB8] transition-colors"
                     >
-                      View History
+                      {translateText("View History")}
                     </button>
                   </div>
                 </div>
@@ -547,10 +567,10 @@ export default function PropertyDetail() {
           >
             <ChevronLeft className="w-6 h-6" />
           </button>
-          <img
+          <NextImage unoptimized width={1200} height={800}
             src={property.images[galleryIndex]}
-            alt={`${property.title} — photo ${galleryIndex + 1}`}
-            className="max-w-4xl w-full max-h-[80vh] object-contain px-16"
+            alt={translateText('{title} — photo {number}', { title: translated.title, number: galleryIndex + 1 })}
+            className="max-w-4xl w-full h-auto max-h-[80vh] object-contain px-16"
           />
           <button
             onClick={() => setGalleryIndex((i) => Math.min(property.images.length - 1, i + 1))}

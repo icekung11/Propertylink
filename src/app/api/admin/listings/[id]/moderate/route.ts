@@ -18,6 +18,9 @@ export async function PUT(
       typeof body.action === "string" ? body.action.toUpperCase() : ""
     ) as "APPROVE" | "REJECT" | "REQUEST_REVISION" | "HIDE"
     const reason = typeof body.reason === "string" ? body.reason.trim() : ""
+    const expectedUpdatedAt = body.expectedUpdatedAt
+    if (expectedUpdatedAt !== undefined && (typeof expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(expectedUpdatedAt))))
+      return NextResponse.json({ error: 'Invalid listing version.' }, { status: 400 })
     if (!["APPROVE", "REJECT", "REQUEST_REVISION", "HIDE"].includes(action))
       return NextResponse.json({ error: "Invalid moderation action." }, {
         status: 400,
@@ -38,7 +41,7 @@ export async function PUT(
         { error: "You do not have permission for this action." },
         { status: 403 },
       )
-    if (!/^[a-f0-9-]{36}$/i.test(id))
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))
       return NextResponse.json({ error: "Invalid listing ID." }, {
         status: 400,
       })
@@ -49,6 +52,8 @@ export async function PUT(
         where: { id, status: action === "HIDE" ? "APPROVED" : "PENDING" },
       })
       if (!listing) return null
+      if (expectedUpdatedAt && listing.updatedAt.getTime() !== new Date(expectedUpdatedAt).getTime())
+        return { stale: true as const }
       if (action === "APPROVE" && listing.sellerId === admin!.userId)
         return { selfApproval: true as const }
       const now = new Date()
@@ -97,6 +102,7 @@ export async function PUT(
               ? `Your listing “${listing.title}” was approved.`
               : `${listing.title}: ${reason}`,
           isRead: false,
+          payload: { listing_id: id },
         },
       })
       return { updatedListing }
@@ -109,6 +115,8 @@ export async function PUT(
       return NextResponse.json({ error: "Self-approval is forbidden." }, {
         status: 403,
       })
+    if ('stale' in result)
+      return NextResponse.json({ error: 'This listing has been updated. Refresh before taking another action.' }, { status: 409 })
     return NextResponse.json(jsonSafe({ listing: result.updatedListing }))
   } catch (error) {
     return handleDatabaseError(error)

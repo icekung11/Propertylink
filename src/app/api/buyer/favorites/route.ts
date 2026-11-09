@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   const rows = await withUserContext(user!.userId, (tx) => tx.favorite.findMany({
     where: { userId: user!.userId, listing: { status: 'APPROVED' } },
     include: { listing: { include: { images: { orderBy: { sortOrder: 'asc' } }, category: true, locations: true } } },
-    orderBy: { createdAt: 'desc' },
+    orderBy: [{ createdAt: 'desc' }, { listingId: 'desc' }],
     take: limit,
     skip: offset,
   }));

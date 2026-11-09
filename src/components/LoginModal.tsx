@@ -1,4 +1,5 @@
 "use client";
+import NextImage from "next/image";
 import { usePreferences } from "@/context/PreferencesContext";
 
 // Loading state
@@ -49,7 +50,6 @@ const ROLE_OPTIONS: {
 }[] = [
   { role: "Buyer", desc: "Browse & save homes", icon: Search },
   { role: "Seller", desc: "List & sell properties", icon: Tag },
-  { role: "Owner", desc: "Manage the platform", icon: Home },
   { role: "Admin", desc: "Review property listings", icon: KeyRound },
 ]
 
@@ -117,6 +117,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
   const [inputOtp, setInputOtp] = useState("")
   const [otpError, setOtpError] = useState("")
   const [otpVerified, setOtpVerified] = useState(false)
+  const [pendingApproval, setPendingApproval] = useState(false)
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -168,7 +169,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
     } catch (err: any) {
       setLoginError(
         err.message ||
-          "เกิดข้อผิดพลาดในการเชื่อมต่อ",
+          "Connection error",
       )
     } finally {
       setLoading(false)
@@ -260,6 +261,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
         return
       }
       setRegisteredUserId(data.userId)
+      setPendingApproval(false)
       setDevOtpCode(
         data.devOtp ||
           "",
@@ -283,7 +285,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!inputOtp.trim()) {
-      setOtpError("กรุณากรอกรหัส OTP")
+      setOtpError("Please enter the OTP code.")
       return
     }
     setLoading(true)
@@ -307,7 +309,8 @@ export default function LoginModal({ onClose }: LoginModalProps) {
       }
 
       setOtpVerified(true)
-      showToast("Account verified and activated successfully!")
+      setPendingApproval(data.status === "pending_approval")
+      showToast(data.status === "pending_approval" ? "Phone verified. Waiting for Owner approval." : "Account verified and activated successfully!")
     } catch (err: any) {
       setOtpError(err.message || "Connection error")
     } finally {
@@ -360,7 +363,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
             className={`${inputCls(opts.error)} pl-10 ${
               opts.trailing ? "pr-10" : ""
             }`}
-            placeholder={opts.placeholder}
+            placeholder={opts.placeholder ? translateText(opts.placeholder) : undefined}
             autoFocus={opts.autoFocus}
             aria-invalid={!!opts.error}
             aria-describedby={opts.error ? opts.errId : undefined}
@@ -369,7 +372,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
         </div>
         {opts.error && (
           <p id={opts.errId} className="text-xs text-[#E5484D] mt-1">
-            {opts.error}
+            {translateText(opts.error)}
           </p>
         )}
       </div>
@@ -393,7 +396,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
       >
         {}
         <aside className="relative hidden md:flex flex-col justify-between p-8 text-white min-h-[560px]">
-          <img
+          <NextImage unoptimized width={1200} height={800}
             src={IMG}
             alt=""
             className="absolute inset-0 w-full h-full object-cover"
@@ -457,10 +460,10 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                     id="login-modal-title"
                     className="text-2xl font-bold text-[#10243E] mb-2"
                   >
-                    ยืนยันรหัส OTP
+                    {translateText("Verify OTP")}
                   </h2>
                   <p className="text-[#66758A] text-sm mb-4">
-                    ระบบได้ส่งรหัส OTP 6 หลัก ไปที่เบอร์{" "}
+                    {translateText("A 6-digit code has been sent to")}{" "}
                     <span className="font-semibold text-[#10243E]">
                       {reg.phone}
                     </span>
@@ -471,10 +474,10 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                     <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-5 text-left">
                       <div className="flex items-center gap-1.5 text-amber-800 text-xs font-semibold mb-1">
                         <AlertCircle className="w-4 h-4" />
-                        <span>สภาวะจำลอง (Development Mode):</span>
+                        <span>{translateText("Development Mode")}</span>
                       </div>
                       <p className="text-xs text-amber-900">
-                        รหัส OTP ของคุณคือ:{" "}
+                        {translateText("Your OTP code is:")}{" "}
                         <span className="font-mono font-bold text-base text-[#1672DC] ml-1 bg-white px-2 py-0.5 rounded border border-amber-300">
                           {devOtpCode}
                         </span>
@@ -489,13 +492,13 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                         maxLength={6}
                         value={inputOtp}
                         onChange={(e) => setInputOtp(e.target.value)}
-                        placeholder="กรอกรหัส 6 หลัก"
+                        placeholder={translateText("Enter the 6-digit code")}
                         className="w-full text-center text-2xl font-mono tracking-widest py-3 border border-[#D9E1EA] rounded-xl focus:border-[#1672DC] focus:ring-4 focus:ring-[#1672DC]/10 outline-none"
                         autoFocus
                       />
                       {otpError && (
                         <p className="text-xs text-[#E5484D] mt-2">
-                          {otpError}
+                          {translateText(otpError)}
                         </p>
                       )}
                     </div>
@@ -508,7 +511,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                       {loading ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
-                        "ยืนยันรหัส OTP"
+                        translateText("Verify OTP")
                       )}
                     </button>
 
@@ -517,7 +520,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                       onClick={() => setTab("register")}
                       className="text-xs text-[#66758A] hover:text-[#10243E] transition"
                     >
-                      ← เปลี่ยนข้อมูลหรือเบอร์โทรศัพท์
+                      {translateText("← Change details or phone number")}
                     </button>
                   </form>
                 </>
@@ -544,13 +547,13 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                     <span className="font-semibold text-[#10243E]">
                       {reg.firstName} {reg.lastName}
                     </span>{" "}
-                    {translateText('Your account is ready to use.')}
+                    {translateText(pendingApproval ? 'Phone verified. Waiting for Owner approval.' : 'Your account is ready to use.')}
                   </p>
 
                   <div className="bg-[#F5F8FC] rounded-2xl p-4 text-left space-y-2 mb-6">
                     <div className="flex items-center gap-2 text-sm">
                       <span className="text-[#66758A] w-24 shrink-0">
-                        Email
+                        {translateText("Email")}
                       </span>
                       <span className="text-[#10243E] font-medium truncate">
                         {reg.email}
@@ -558,7 +561,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                     </div>
                     <div className="flex items-center gap-2 text-sm">
                       <span className="text-[#66758A] w-24 shrink-0">
-                        เบอร์โทรศัพท์
+                        {translateText("Phone Number")}
                       </span>
                       <span className="text-[#10243E] font-medium">
                         {reg.phone}
@@ -566,11 +569,11 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                     </div>
                     <div className="flex items-center gap-2 text-sm">
                       <span className="text-[#66758A] w-24 shrink-0">
-                        สถานะบัญชี
+                        {translateText("Account status")}
                       </span>
                       <span className="flex items-center gap-1 text-emerald-600 text-xs font-semibold">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                        ACTIVE (ยืนยัน OTP แล้ว)
+                        {translateText(pendingApproval ? "Pending Owner approval" : "Active (phone verified)")}
                       </span>
                     </div>
                   </div>
@@ -580,7 +583,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                       onClick={handleStartExploring}
                       className={`${primaryBtn} flex-1`}
                     >
-                      เริ่มสำรวจอสังหาฯ
+                      {translateText("Explore Properties")}
                       <ArrowRight className="w-4 h-4" />
                     </button>
                     <button
@@ -590,7 +593,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                       }}
                       className="flex-1 py-3 border border-[#D9E1EA] text-sm text-[#10243E] font-medium rounded-xl hover:bg-slate-50 transition-colors"
                     >
-                      เข้าสู่ระบบ
+                      {translateText("Sign In")}
                     </button>
                   </div>
                 </div>
@@ -625,7 +628,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                           : "text-[#66758A] hover:text-[#10243E]"
                       }`}
                     >
-                      {t === "login" ? "Sign In" : "Register"}
+                      {translateText(t === "login" ? "Sign In" : "Register")}
                     </button>
                   ))}
                 </div>
@@ -639,10 +642,10 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                       id="login-modal-title"
                       className="text-2xl font-bold tracking-tight text-[#10243E]"
                     >
-                      Welcome back
+                      {translateText("Welcome back")}
                     </h2>
                     <p className="text-[#66758A] text-sm mt-1">
-                      Sign in to your account to continue
+                      {translateText("Sign in to your account to continue")}
                     </p>
                   </div>
 
@@ -655,7 +658,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                         className="w-4 h-4 shrink-0"
                         aria-hidden="true"
                       />
-                      {loginError}
+                      {translateText(loginError)}
                     </div>
                   )}
 
@@ -673,14 +676,14 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
                         <label htmlFor="login-password" className={labelCls}>
-                          Password
+                          {translateText("Password")}
                         </label>
                         <button
                           type="button"
                           onClick={() => setTab("forgot")}
                           className="text-xs text-[#1672DC] hover:underline"
                         >
-                          Forgot password?
+                          {translateText("Forgot password?")}
                         </button>
                       </div>
                       <div className="relative">
@@ -700,7 +703,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                     </div>
 
                     <button type="submit" className={primaryBtn}>
-                      Sign In
+                      {translateText("Sign In")}
                     </button>
                   </form>
                 </>
@@ -714,10 +717,10 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                       id="login-modal-title"
                       className="text-2xl font-bold tracking-tight text-[#10243E]"
                     >
-                      Create an account
+                      {translateText("Create an account")}
                     </h2>
                     <p className="text-[#66758A] text-sm mt-1">
-                      Join PropertyLink to explore and list properties
+                      {translateText("Join PropertyLink to explore and list properties")}
                     </p>
                   </div>
 
@@ -730,7 +733,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                         className="w-4 h-4 shrink-0"
                         aria-hidden="true"
                       />
-                      {regErrors.api}
+                      {translateText(regErrors.api)}
                     </div>
                   )}
 
@@ -816,7 +819,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
 
                     <div className="pt-1">
                       <p className={labelCls}>
-                        I am a <span className="text-[#E5484D]">*</span>
+                        {translateText("I am a")} <span className="text-[#E5484D]">*</span>
                       </p>
                       <div className="grid grid-cols-2 gap-3">
                         {ROLE_OPTIONS.map(({ role, desc, icon: RoleIcon }) => {
@@ -855,10 +858,10 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                                     active ? "text-[#1672DC]" : "text-[#10243E]"
                                   }`}
                                 >
-                                  {role}
+                                  {translateText(role)}
                                 </span>
                                 <span className="block text-[11px] text-[#66758A] truncate">
-                                  {desc}
+                                  {translateText(desc)}
                                 </span>
                               </span>
                               {active && (
@@ -873,7 +876,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                       </div>
                       {regErrors.roles && (
                         <p className="text-xs text-[#E5484D] mt-1">
-                          {regErrors.roles}
+                          {translateText(regErrors.roles)}
                         </p>
                       )}
                     </div>
@@ -893,25 +896,25 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                           className="mt-0.5 accent-[#1672DC] shrink-0"
                         />
                         <span>
-                          I agree to the{" "}
+                          {translateText("I agree to the")}{" "}
                           <a
                             href="#"
                             className="text-[#1672DC] hover:underline"
                           >
-                            Terms of Use
+                            {translateText("Terms of Use")}
                           </a>{" "}
-                          and{" "}
+                          {translateText("and")}{" "}
                           <a
                             href="#"
                             className="text-[#1672DC] hover:underline"
                           >
-                            Privacy Policy
+                            {translateText("Privacy Policy")}
                           </a>
                         </span>
                       </label>
                       {regErrors.terms && (
                         <p className="text-xs text-[#E5484D] mt-1">
-                          {regErrors.terms}
+                          {translateText(regErrors.terms)}
                         </p>
                       )}
                     </div>
@@ -924,7 +927,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                       {loading ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
-                        "Create Account & Verify OTP"
+                        translateText("Create Account & Verify OTP")
                       )}
                     </button>
                   </form>
@@ -938,14 +941,13 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                     onClick={() => setTab("login")}
                     className="inline-flex items-center gap-1.5 text-sm text-[#66758A] hover:text-[#10243E] mb-5"
                   >
-                    <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to
-                    sign in
+                    <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {translateText("Back to sign in")}
                   </button>
                   <h2
                     id="login-modal-title"
                     className="text-2xl font-bold tracking-tight text-[#10243E] mb-1"
                   >
-                    Reset password
+                    {translateText("Reset password")}
                   </h2>
                   <ForgotPasswordForm />
                 </>

@@ -1,11 +1,8 @@
-import { createHash, randomInt, randomBytes, scryptSync } from 'crypto';
+import { createHash, randomInt } from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
-function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  return `scrypt$${salt}$${scryptSync(password, salt, 64).toString('hex')}`;
-}
+import { hashPassword } from "@/lib/password";
 
 function hashOtp(code: string): string {
   return createHash('sha256').update(code).digest('hex');
@@ -34,8 +31,8 @@ export async function POST(request: Request) {
     if (!/^\+?[0-9]{8,15}$/.test(phone)) {
       return NextResponse.json({ error: 'Enter a valid phone number.' }, { status: 400 });
     }
-    if (!['buyer', 'seller', 'owner', 'admin'].includes(roleCode)) {
-      return NextResponse.json({ error: 'Choose Buyer, Seller, Owner or Admin.' }, { status: 400 });
+    if (!['buyer', 'seller', 'admin'].includes(roleCode)) {
+      return NextResponse.json({ error: 'Choose Buyer, Seller or Admin.' }, { status: 400 });
     }
     if (!consentAccepted) {
       return NextResponse.json({ error: 'Accept the Terms of Use and Privacy Policy to continue.' }, { status: 400 });
@@ -54,14 +51,32 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'An account with this email or phone number already exists.' }, { status: 409 });
     }
 
+    await prisma.$executeRaw`DELETE FROM admin_applications
+      WHERE (email=${email} OR phone=${phone}) AND status='pending_verification' AND otp_expires_at <= now()`;
+    const pending = await prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM admin_applications WHERE (email=${email} OR phone=${phone})
+      AND status IN ('pending_verification','pending') LIMIT 1`;
+    if (pending.length) return NextResponse.json({ error: 'An application with this email or phone number is already pending.' }, { status: 409 });
+    if (roleCode === 'admin') {
+      const code = randomInt(100000, 1000000).toString();
+      const passwordHash = await hashPassword(password);
+      const otpHash = hashOtp(code);
+      const expires = new Date(Date.now() + 10 * 60 * 1000);
+      const [application] = await prisma.$queryRaw<Array<{ id: string }>>`
+        INSERT INTO admin_applications (email,phone,first_name,last_name,password_hash,otp_hash,otp_expires_at)
+        VALUES (${email},${phone},${firstName},${lastName},${passwordHash},${otpHash},${expires}) RETURNING id`;
+      return NextResponse.json({ userId: application.id, phone, status: 'pending_verification', deliveryConfigured: false, devOtp: code }, { status: 201 });
+    }
+
     const otpCode = randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
     const acceptedAt = new Date();
+    const passwordHash = await hashPassword(password);
     const result = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
         data: {
           email,
-          password_hash: hashPassword(password),
+          password_hash: passwordHash,
           firstName,
           lastName,
           phone,

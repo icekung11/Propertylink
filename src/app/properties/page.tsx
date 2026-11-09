@@ -51,6 +51,7 @@ function PropertyListContent() {
     searchParams.get("category") ??
       "",
   )
+  useEffect(() => { setCategory(searchParams.get('category') ?? ''); }, [searchParams]);
   const [priceMin, setPriceMin] = useState(
     searchParams.get("priceMin") ??
       "",
@@ -229,7 +230,7 @@ function PropertyListContent() {
               <input
                 type="radio"
                 name="category"
-                value={c.name}
+                value={translateText(c.name)}
                 checked={category === c.name}
                 onChange={() => setCategory(c.name)}
                 className="accent-[#1672DC]"
@@ -241,7 +242,7 @@ function PropertyListContent() {
                     : "text-[#10243E] group-hover:text-[#1672DC]"
                 }`}
               >
-                {c.name}
+                {translateText(c.name)}
               </span>
             </label>
           ))}
@@ -573,7 +574,7 @@ function PropertyListContent() {
               {}
               {totalPages > 1 && (
                 <div
-                  className="flex items-center justify-center gap-1 mt-8"
+                  className="flex flex-wrap items-center justify-center gap-1 mt-8"
                   role="navigation"
                   aria-label={translateText("Pagination")}
                 >

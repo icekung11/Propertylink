@@ -70,6 +70,7 @@ export interface Property {
   sellerEmail?: string;
   sellerLine?: string;
   publishedAt?: string;
+  submittedAt?: string;
   createdAt: string;
   updatedAt: string;
   approvedBy?: string;
@@ -106,6 +107,7 @@ export interface Notification {
     | 'revision_requested'
     | 'buyer_inquiry'
     | 'seller_response'
+    | 'admin_application_pending'
     | 'listing_hidden';
   title: string;
   message: string;

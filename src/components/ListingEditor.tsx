@@ -1,7 +1,9 @@
 "use client";
+import NextImage from "next/image";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useEffect, useState } from "react"
 import { useApp } from "@/context/AppContext"
+import { uploadListingImages } from "@/lib/upload-listing-images"
 
 export default function ListingEditor({
   id,
@@ -123,7 +125,7 @@ export default function ListingEditor({
           </p>
         )}
         {!listing ? (
-          <p>Loading listing…</p>
+          <p>{translateText("Loading listing…")}</p>
         ) : (
           <form
             className="space-y-3"
@@ -168,7 +170,7 @@ export default function ListingEditor({
           >
             {Object.keys(labels).map((name) => (
               <label key={name} className="block text-sm">
-                {labels[name]}
+                {translateText(labels[name])}
                 {name === "description" ? (
                   <textarea
                     name={name}
@@ -202,7 +204,7 @@ export default function ListingEditor({
               </label>
             ))}
             <label className="block text-sm">
-              Category
+              {translateText("Category")}
               <select
                 name="categoryId"
                 defaultValue={listing.categoryId}
@@ -210,7 +212,7 @@ export default function ListingEditor({
                 className="w-full block border rounded-lg p-2"
               >
                 <option value={listing.categoryId}>
-                  {listing.category.name}
+                  {translateText(listing.category.name)}
                 </option>
                 {categories
                   .filter(
@@ -219,13 +221,13 @@ export default function ListingEditor({
                   )
                   .map((category) => (
                     <option key={category.id} value={category.id}>
-                      {category.name}
+                      {translateText(category.name)}
                     </option>
                   ))}
               </select>
             </label>
             <label className="block text-sm">
-              Location
+              {translateText("Location")}
               <select
                 name="locationId"
                 defaultValue={listing.location_id}
@@ -247,11 +249,11 @@ export default function ListingEditor({
                   ))}
               </select>
             </label>
-            <p className="text-sm">Photos: {listing.images.length}/15</p>
+            <p className="text-sm">{translateText("Photos:")} {listing.images.length}/15</p>
             <div className="grid grid-cols-3 gap-2">
               {listing.images.map((image: any, index: number) => (
                 <div key={image.id} className="border rounded-lg p-2">
-                  <img
+                  <NextImage unoptimized width={1200} height={800}
                     src={image.image_url}
                     alt={`Listing photo ${index + 1}`}
                     className="h-20 w-full object-cover rounded"
@@ -262,7 +264,7 @@ export default function ListingEditor({
                     onClick={() => changePhotos(image.id, false)}
                     className="text-xs text-blue-600 mt-1"
                   >
-                    {index === 0 ? "Cover" : "Make cover"}
+                    {translateText(index === 0 ? "Cover" : "Make cover")}
                   </button>
                   <button
                     type="button"
@@ -270,13 +272,13 @@ export default function ListingEditor({
                     onClick={() => changePhotos(image.id, true)}
                     className="text-xs text-red-600 block"
                   >
-                    Remove
+                    {translateText("Remove")}
                   </button>
                 </div>
               ))}
             </div>
             <label className="block text-sm">
-              Add photos
+              {translateText("Add photos")}
               <input
                 type="file"
                 multiple
@@ -293,17 +295,10 @@ export default function ListingEditor({
                     setError("Maximum 15 images, 10 MB each.")
                     return
                   }
-                  const data = new FormData()
-                  files.forEach((file) => data.append("files", file))
                   setBusy(true)
                   setError("")
                   try {
-                    const response = await fetch(`/api/listings/${id}/images`, {
-                      method: "POST",
-                      body: data,
-                    })
-                    const result = await response.json()
-                    if (!response.ok) throw new Error(result.error)
+                    const result = await uploadListingImages(id, files)
                     setListing({
                       ...listing,
                       images: [...listing.images, ...result.images],
@@ -327,7 +322,7 @@ export default function ListingEditor({
               disabled={busy}
               className="bg-[#1672DC] text-white px-5 py-2 rounded-lg disabled:opacity-50"
             >
-              {busy ? "Saving…" : "Save changes"}
+          {translateText(busy ? "Saving…" : "Save changes")}
             </button>
           </form>
         )}

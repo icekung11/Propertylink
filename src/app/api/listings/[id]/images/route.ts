@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { handleDatabaseError } from "@/lib/db-errors"
 import { withUserContext } from "@/lib/db-session"
 import { tryRole } from "@/lib/auth-guard"
-import { storeImage, removeStoredImage } from "@/lib/image-storage"
+import { listingImageBucket, removeStoredImage, storeImage, storePendingImage } from "@/lib/image-storage"
 
 export async function POST(
   request: NextRequest,
@@ -25,7 +25,7 @@ export async function POST(
         sellerId: user!.userId,
         status: { in: ["DRAFT", "REVISION_REQUIRED"] },
       },
-      select: { id: true },
+      select: { id: true, _count: { select: { images: true } } },
     })
     if (!owned)
       return NextResponse.json({ error: "Draft listing not found." }, {
@@ -51,12 +51,43 @@ export async function POST(
         { error: "Upload 1–15 images, up to 10 MB each." },
         { status: 400 },
       )
-    if (!multipart && process.env.NODE_ENV === "production")
+    const body = multipart ? { images: [] as string[] } : await request.json()
+    const pendingPrefix = `pending/${user!.userId}/${owned.id}/`
+    if (!multipart && body.uploadCount !== undefined) {
+      const count = body.uploadCount
+      if (!Number.isInteger(count) || count < 1 || count + owned._count.images > 15)
+        return NextResponse.json({ error: "A listing cannot have more than 15 images." }, { status: 400 })
+      const bucket = listingImageBucket()
+      if (!bucket) return NextResponse.json({ uploads: null })
+      const uploads = await Promise.all(Array.from({ length: count }, async () => {
+        const key = randomUUID()
+        const { data, error } = await bucket.createSignedUploadUrl(pendingPrefix + key)
+        if (error) throw error
+        return { key, url: data.signedUrl }
+      }))
+      return NextResponse.json({ uploads })
+    }
+    const direct = !multipart && body.pendingKeys !== undefined
+    if (direct) {
+      const keys = body.pendingKeys
+      if (!Array.isArray(keys) || keys.length < 1 || keys.length + owned._count.images > 15 ||
+          new Set(keys).size !== keys.length ||
+          keys.some(key => typeof key !== "string" || !/^[a-f0-9-]{36}$/.test(key)))
+        return NextResponse.json({ error: "Invalid pending image keys." }, { status: 400 })
+      const bucket = listingImageBucket()
+      if (!bucket) return NextResponse.json({ error: "Direct uploads are unavailable." }, { status: 400 })
+      body.images = []
+      for (const key of keys) {
+        const stored = await storePendingImage(bucket, pendingPrefix + key)
+        storedKeys.push(stored.key)
+        body.images.push(stored.url)
+      }
+    }
+    if (!multipart && !direct && process.env.NODE_ENV === "production")
       return NextResponse.json(
         { error: "Upload image files using multipart/form-data." },
         { status: 400 },
       )
-    const body = multipart ? { images: [] as string[] } : await request.json()
     for (const file of uploads) {
       const stored = await storeImage(file as File)
       storedKeys.push(stored.key)
@@ -75,7 +106,7 @@ export async function POST(
     const imageUrls: string[] = []
     for (const image of body.images) {
       const value = typeof image === "string" ? image : image?.url
-      if (multipart) {
+      if (multipart || direct) {
         imageUrls.push(value)
         continue
       }
@@ -125,7 +156,7 @@ export async function POST(
           await tx.listingImage.create({
             data: {
               listingId,
-              storage_key: multipart
+              storage_key: multipart || direct
                 ? storedKeys[index]
                 : `external-url/${randomUUID()}`,
               image_url,
@@ -150,7 +181,7 @@ export async function POST(
     )
   } catch (error) {
     await Promise.all(storedKeys.map(removeStoredImage))
-    if (error instanceof Error && /Images must|Only JPEG/.test(error.message))
+    if (error instanceof Error && /Images must|Only JPEG|pending image/.test(error.message))
       return NextResponse.json({ error: error.message }, { status: 400 })
     if (error instanceof Error && error.message === "IMAGE_LIMIT_EXCEEDED") {
       return NextResponse.json(
