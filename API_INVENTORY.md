@@ -1,69 +1,79 @@
-# PropertyLink API Inventory (Phase 0)
+# PropertyLink API
 
-Latest Phase 2 update (2026-10-20): 31/31 required contracts remain present. All **83 HTTP probes now pass**, plus **35 targeted seed/ownership/write checks**. Seller/Favorites/Moderation BigInt responses, invalid UUID and pagination are fixed; populated seed data and development listing workflows were tested. See PHASE2_IMPLEMENTATION_REPORT.md for current evidence and remaining provider/UI gaps. Earlier status text below is historical.
+อัปเดต 10 พฤศจิกายน 2026 จาก `src/app/api` มี **44 route files และ 59 HTTP handlers** ที่ประกาศในโค้ด ตัวเลขนี้รวม 2 route ที่ตั้งใจคืน `410` รายการนี้เป็นสัญญาจากซอร์ส ผลทดสอบจริงอยู่ใน [รายงานทดสอบ](API_TEST_REPORT.md)
 
-## Current inventory — supersedes the Phase 0 table below
+Base URL บน Production คือ [PropertyLink](https://propertylink-tau.vercel.app) ส่วน local ใช้ `http://localhost:3000` ตามค่าเริ่มต้น
 
-Rechecked 2026-10-20: **31/31 required method/path contracts exist**, with 38 exported HTTP handlers across 30 route files. Required contracts missing from source: none. Functionality is incomplete: Seller list returns 500; production registration/image upload are unavailable without providers; other successful write flows remain unverified. Current method-by-method evidence and outstanding issues are in [SYSTEM_RECHECK.md](SYSTEM_RECHECK.md), with 83 HTTP probes (77 pass, 6 fail) in [SYSTEM_RECHECK_RESULTS.json](SYSTEM_RECHECK_RESULTS.json). The old statuses below are historical and must not be used as current implementation status.
+## เซสชันและสิทธิ์
 
-ตรวจจาก source code แบบอ่านอย่างเดียว ณ 2026-10-20 ตามรายการ 31 endpoints ใน Master Prompt. สถานะ `EXISTS BUT BROKEN` หมายถึงพบปัญหาจาก static review; ยังไม่ได้หมายความว่ารัน API แล้ว. ไม่มีการรัน request ใน Phase 0.
+- API ที่ต้องล็อกอินรับคุกกี้ `propertylink_session` หรือ `Authorization: Bearer <session_token>` เซิร์ฟเวอร์ตรวจสถานะบัญชีและบทบาทจากฐานข้อมูล
+- `401` ใช้กับคำขอที่ไม่มีเซสชันหรือเซสชันหมดอายุ `403` ใช้เมื่อบทบาทหรือสิทธิ์ไม่ตรง และบาง route ตอบ `404` เพื่อปกปิดรายการที่ผู้เรียกไม่มีสิทธิ์เข้าถึง
+- ส่ง JSON พร้อม `Content-Type: application/json` ยกเว้นขั้นตอนอัปโหลดรูปที่รองรับ multipart หรือ signed upload ตามการตั้งค่า Storage
+- เส้นทางที่รับ `limit` และ `offset` จำกัดจำนวนต่อหน้า ตรวจค่าเริ่มต้นจากแต่ละ handler ตัวอย่างคำขอรายการประกาศคือ `/api/listings?limit=9&offset=0&sort=newest`
+- แอปบน Vercel ใช้ `propertylink_app` ซึ่งถูกบังคับใช้ RLS บน `admin_applications`, `audit_logs`, `inquiries`, `user_consents` และ `user_settings`
 
-| # | Group | Method | Endpoint | Status | Source File | Auth/RBAC | Database | Frontend Consumer | Evidence | Required Action |
-|---:|---|---|---|---|---|---|---|---|---|---|
-| 1 | Auth | POST | `/api/auth/register` | EXISTS BUT BROKEN | `src/app/api/auth/register/route.ts` | Public; `role` รับจาก body; SHA-256 ไม่เหมาะกับ password; dev OTP เปิดเผยเฉพาะ non-production | `users`, `roles`, `user_roles`, `otp_verifications` | `src/components/LoginModal.tsx` | สร้าง user/OTP ใน transaction; รับ role จาก client; DB role check อนุญาต `owner` และ admin-guard ไม่ครอบคลุม owner; จึงเสี่ยง self-register เป็น OWNER; ไม่พบ SMS provider | ตรึง role การสมัครที่ business อนุญาต; password/OTP handling และ duplicate handling |
-| 2 | Auth | POST | `/api/auth/verify-otp` | EXISTS BUT BROKEN | `src/app/api/auth/verify-otp/route.ts` | Public; target user เลือกด้วย userId/phone จาก body | `otp_verifications`, `users`, `user_consents` | `src/components/LoginModal.tsx` | OTP expiry/used ถูกตรวจ; ตั้ง PDPA consent อัตโนมัติ; attempts ไม่มี limit ที่เห็น; live `user_consents` RLS ต้องมี `app.user_id` แต่ route ใช้ transaction ตรง | แก้ consent/OTP workflow หลัง schema audit; ตรวจ RLS/application DB role และ attempt policy |
-| 3 | Auth | POST | `/api/auth/login` | EXISTS BUT BROKEN | `src/app/api/auth/login/route.ts` | Public; สร้าง Base64 token ที่ลงลายเซ็นไม่ได้; อ่าน roles ทั้งหมด | `users`, `user_roles`, `roles` | `src/components/LoginModal.tsx` | มี password fallback เท่ากับ `password`; ไม่มี expiry enforcement ใน guard | ออกแบบ auth ที่ยืนยันตัวตนได้, role เดียว, status gating และ revocation |
-| 4 | Auth | GET | `/api/users/me` | EXISTS BUT BROKEN | `src/app/api/users/me/route.ts` | ใช้ `tryAuth`; guard เชื่อ Base64/x-user-id | `users` | ไม่พบ fetch ใน source | Identity มาจาก guard ที่ปลอมได้ | แก้ auth ก่อนยืนยันตัวตน |
-| 5 | Auth | PUT | `/api/users/me` | EXISTS BUT BROKEN | `src/app/api/users/me/route.ts` | guard เดียวกัน; update fields มี allowlist จำกัด | `users` | ไม่พบ fetch ใน source | Static review พบ auth issue; query/validation มีอยู่ | แก้ auth, ตรวจ validation/error mapping |
-| 6 | Auth | DELETE | `/api/users/me` | EXISTS BUT BROKEN | `src/app/api/users/me/route.ts` | guard เดียวกัน | `users.deleted_at` | ไม่พบ fetch ใน source | มี soft delete field ตาม schema; auth ปลอมได้ | ตรวจ side effects และ session revocation |
-| 7 | Public | GET | `/api/categories` | BLOCKED — NEEDS VERIFICATION | `src/app/api/categories/route.ts` | Public | `categories` | ไม่พบ fetch ใน source | กรอง `is_active=true`; DB มีตาราง/ข้อมูล 5 หมวด; API runtime ยังไม่ทดสอบ | ยืนยัน API runtime และเชื่อม frontend |
-| 8 | Public | GET | `/api/locations` | BLOCKED — NEEDS VERIFICATION | `src/app/api/locations/route.ts` | Public | `locations` | ไม่พบ fetch ใน source | query จริง; DB มี 4 location; API runtime ยังไม่ทดสอบ; ไม่มี search/filter | ยืนยัน contract/SRS และเชื่อม frontend |
-| 9 | Public | GET | `/api/listings` | EXISTS BUT BROKEN | `src/app/api/listings/route.ts` | Public; query status รับค่าจาก query string | `listings`, `listing_images`, `categories`, `locations` | หน้ารายการใช้ `src/data/sampleData.ts` (ไม่พบ fetch) | มี page size คงที่ 20; ผู้เรียกส่ง status อื่นได้; DB มี 2 APPROVED/5 DRAFT | บังคับ APPROVED/visibility ฝั่ง server, pagination/filter และเชื่อม frontend |
-| 10 | Public | GET | `/api/listings/:id` | BLOCKED — NEEDS VERIFICATION | `src/app/api/listings/[id]/route.ts` | Public | `listings`, categories, locations, images, seller | `src/app/properties/[id]/page.tsx` ยังไม่พบ fetch | Query จำกัด `status='APPROVED'`; seller fields จำกัด first/last/id; API runtime chưaทดสอบ | ยืนยัน API runtime และ frontend integration |
-| 11 | Seller | GET | `/api/seller/listings` | EXISTS BUT BROKEN | `src/app/api/seller/listings/route.ts` | `tryAuth` ไม่ตรวจ SELLER role; guard ปลอมได้ | `listings`, related tables | ไม่พบ fetch ยืนยัน | user context scoped; Base64/x-user-id bypass; buyer ที่ authenticated ก็เรียกได้ | แก้ auth และ enforce seller role |
-| 12 | Seller | POST | `/api/listings` | EXISTS BUT BROKEN | `src/app/api/listings/route.ts` | ไม่มี auth ที่เห็น; sellerId จาก body | `users`, `listings`, `categories`, `locations` | `src/app/seller/page.tsx` | สร้าง demo seller/password แบบ hardcoded และเลือก user ผ่าน OR query | ปิด mock path; บังคับ seller จาก auth; validation |
-| 13 | Seller | PUT | `/api/seller/listings/:id` | EXISTS BUT BROKEN | `src/app/api/seller/listings/[id]/route.ts` | `tryAuth`; guard ปลอมได้ | `listings` | ไม่พบ fetch ยืนยัน | มี owner condition และ status restriction; auth ไม่ปลอดภัย | แก้ auth แล้วตรวจ field allowlist/transition |
-| 14 | Seller | POST | `/api/listings/:id/images` | EXISTS BUT BROKEN | `src/app/api/listings/[id]/images/route.ts` | ไม่มี auth/ownership check | `listing_images` | `src/app/seller/page.tsx` | JSON รับ URL strings; ไม่มี storage upload; ใช้ storage key สมมติ; DB trigger บังคับ max 15 | เพิ่ม auth/ownership และใช้ provider จริง; ตรวจ MIME/size/compensation |
-| 15 | Seller | PUT | `/api/listings/:id/submit` | EXISTS BUT BROKEN | `src/app/api/listings/[id]/submit/route.ts` | ไม่มี auth/ownership check | `listings`, `listing_images`, users | `src/app/seller/page.tsx` | ใช้ sellerId จาก listing เป็น DB context; live DB trigger เช็ค min 3 images; OTP/active trigger อยู่ก่อน INSERT เท่านั้น | บังคับ session ownership; ตรวจ status/DB semantics; error mapping |
-| 16 | Seller | PUT | `/api/seller/listings/:id/status` | EXISTS BUT BROKEN | `src/app/api/seller/listings/[id]/status/route.ts` | `tryAuth`; guard ปลอมได้ | `listings` | ไม่พบ fetch ยืนยัน | เปลี่ยน SOLD/CLOSED โดยตรง; ต้องตรวจ transition rules | แก้ auth และยืนยัน transition ใน schema/SRS |
-| 17 | Admin | GET | `/api/admin/listings/pending` | EXISTS BUT BROKEN | `src/app/api/admin/listings/pending/route.ts` | `tryRole(admin)`; role มาจาก token ที่ปลอมได้ | `listings` | `src/app/admin/page.tsx` ยังไม่พบ fetch | role enforcement มีแต่ token unsigned | แก้ auth/RBAC และทดสอบ admin queue |
-| 18 | Admin | PUT | `/api/admin/listings/:id/moderate` | EXISTS BUT BROKEN | `src/app/api/admin/listings/[id]/moderate/route.ts` | `tryRole(admin)`; self-approval ต้องยืนยัน | `listings`, moderation/audit tables | `src/app/admin/page.tsx` ยังไม่พบ fetch | route มี moderation; DB protection ยังไม่ยืนยัน | ตรวจ self-approval, transaction, audit และสถานะ |
-| 19 | Buyer | POST | `/api/favorites` | EXISTS BUT BROKEN | `src/app/api/favorites/route.ts` | `tryAuth`; token ปลอมได้ | `favorites`, `listings` | ไม่พบ fetch ยืนยัน | upsert จริง; ไม่มี visibility check ที่เห็น | แก้ auth และกำหนดเงื่อนไข listing |
-| 20 | Buyer | DELETE | `/api/favorites/:listing_id` | EXISTS BUT BROKEN | `src/app/api/favorites/[listing_id]/route.ts` | `tryAuth`; token ปลอมได้ | `favorites` | ไม่พบ fetch ยืนยัน | delete จำกัด user id ที่ guard ระบุ | แก้ auth; ยืนยัน contract 404/200 |
-| 21 | Buyer | GET | `/api/buyer/favorites` | EXISTS BUT BROKEN | `src/app/api/buyer/favorites/route.ts` | `tryAuth`; token ปลอมได้ | `favorites`, `listings`, relations | ไม่พบ fetch ยืนยัน | มี pagination; visibility/soft-delete ไม่เห็น | แก้ auth และกรอง listing ที่เผยแพร่ได้ |
-| 22 | Buyer | POST | `/api/inquiries` | MISSING | — | — | `inquiries`, notifications/contact history ตาม schema | ไม่พบ fetch | ไม่พบ POST handler ใน `src/app/api/inquiries` | สร้างหลัง DB audit/contract |
-| 23 | Buyer | GET | `/api/inquiries` | EXISTS BUT BROKEN | `src/app/api/inquiries/route.ts` | `tryAuth`; token ปลอมได้ | `inquiries`, `listings`, `users` | ไม่พบ fetch ยืนยัน | query จำกัด buyer/seller ตาม guard | แก้ auth และตรวจ privacy/status |
-| 24 | Buyer | GET | `/api/inquiries/:id/messages` | EXISTS BUT BROKEN | `src/app/api/inquiries/[id]/messages/route.ts` | `tryAuth`; participant check | `inquiries`, `inquiry_messages` | ไม่พบ fetch ยืนยัน | participant check มี; auth ปลอมได้ | แก้ auth และตรวจ DB/RLS context |
-| 25 | Buyer | POST | `/api/inquiries/:id/messages` | EXISTS BUT BROKEN | `src/app/api/inquiries/[id]/messages/route.ts` | `tryAuth`; participant check | `inquiries`, `inquiry_messages` | ไม่พบ fetch ยืนยัน | สร้างข้อความจริง; auth ปลอมได้ | แก้ auth และตรวจ notification/audit side effects |
-| 26 | Buyer | POST | `/api/listings/:id/reveal-phone` | EXISTS BUT BROKEN | `src/app/api/listings/[id]/reveal-phone/route.ts` | `tryAuth`; token ปลอมได้ | `listings`, `phone_reveals`, `users` | ไม่พบ fetch ยืนยัน | approved listing filter; rate/role/status checks ไม่เห็น | แก้ auth, policy and rate controls |
-| 27 | System | GET | `/api/notifications` | EXISTS BUT BROKEN | `src/app/api/notifications/route.ts` | `tryAuth`; token ปลอมได้ | `notifications` | ไม่พบ fetch ยืนยัน | user scoped query; auth ปลอมได้ | แก้ auth และตรวจ RLS |
-| 28 | System | PUT | `/api/notifications/:id/read` | EXISTS BUT BROKEN | `src/app/api/notifications/[id]/read/route.ts` | `tryAuth`; token ปลอมได้ | `notifications` | ไม่พบ fetch ยืนยัน | update scoped by user | แก้ auth และตรวจ error contract |
-| 29 | Owner | GET | `/api/owner/dashboard` | EXISTS BUT BROKEN | `src/app/api/owner/dashboard/route.ts` | `tryRole(owner)`; token ปลอมได้ | `users`, `listings` | ไม่พบ fetch ยืนยัน | aggregate จริง; auth ปลอมได้ | แก้ auth และตรวจ RLS context |
-| 30 | Owner | GET | `/api/owner/audit-logs` | EXISTS BUT BROKEN | `src/app/api/owner/audit-logs/route.ts` | `tryRole(owner)`; token ปลอมได้ | `audit_logs` | ไม่พบ fetch ยืนยัน | scoped owner role; auth ปลอมได้ | แก้ auth และตรวจ audit integrity |
-| 31 | Owner | POST | `/api/owner/admins` | EXISTS BUT BROKEN | `src/app/api/owner/admins/route.ts` | `tryRole(owner)`; token claims alterable | `roles`, `user_roles` | ไม่พบ fetch ยืนยัน | owner gate มีใน code แต่ token ไม่ signed; หลาย role schema ได้ | แก้ auth และบังคับ one-role/owner assignment |
+## ประกาศและข้อมูลสาธารณะ
 
-## Project Evidence
+| Method | Path | สิทธิ์และพฤติกรรม |
+| --- | --- | --- |
+| GET, POST | `/api/listings` | GET สาธารณะสำหรับประกาศที่อนุมัติแล้ว พร้อมค้นหา กรอง เรียง และแบ่งหน้า ส่วน POST ให้ Seller สร้างฉบับร่าง |
+| GET | `/api/listings/[id]` | สาธารณะสำหรับประกาศที่อนุมัติแล้ว ข้อมูลสาธารณะไม่รวมเบอร์โทร |
+| GET, POST, PATCH, DELETE | `/api/listings/[id]/images` | GET อ่านรายการรูปของประกาศสาธารณะ ส่วนเขียนใช้ Seller เจ้าของฉบับร่างหรือรายการที่ต้องแก้ |
+| PUT | `/api/listings/[id]/submit` | Seller เจ้าของประกาศส่งตรวจเมื่อข้อมูลและจำนวนรูปผ่านเงื่อนไข |
+| POST | `/api/listings/[id]/reveal-phone` | Buyer เท่านั้น บันทึกการเปิดดูเบอร์ของประกาศที่เผยแพร่ |
+| GET | `/api/listings/[id]/translation` | สาธารณะสำหรับประกาศที่อนุมัติ รับ `language=th` หรือ `en` |
+| POST | `/api/listings/[id]/view` | นับการเข้าชมประกาศสาธารณะ คุกกี้ช่วยป้องกันการนับซ้ำจากเบราว์เซอร์เดิม 30 นาที |
+| GET | `/api/categories` | สาธารณะ อ่านหมวดหมู่ที่เปิดใช้ |
+| GET | `/api/locations` | สาธารณะ อ่านรายการทำเล |
+| GET | `/api/media/[key]` | รูปของประกาศที่อนุมัติแล้วเปิดสาธารณะ รูปส่วนตัวเปิดได้เฉพาะ Seller เจ้าของประกาศ, Admin หรือ Owner เมื่อผ่านสิทธิ์จะออก signed URL สำหรับ Storage |
+| GET | `/api/exchange-rates` | ยกเลิกการแปลงสกุลเงิน คืน `410` ราคาใช้ THB |
 
-## Post-audit implementation status (2026-10-20)
+การอัปโหลดบน Vercel เริ่มจากส่ง `uploadCount` ไปที่ route รูปเพื่อรับ signed upload URLs จากนั้นอัปโหลดไฟล์ไป Storage แล้วส่ง `pendingKeys` กลับมาให้ API ตรวจไฟล์และบันทึกรายการรูป URL เดิมใช้รูปแบบ `/api/media/[key]`
 
-- `GET /api/listings` now always limits public results to `APPROVED`; homepage and `/properties` consume this endpoint instead of `PUBLIC_PROPERTIES`.
-- Session guard now requires HS256 signed sessions configured by `AUTH_SECRET`, checks current DB account/role/status, and ignores `x-user-id`. `AUTH_SECRET` is not configured, so login is unavailable until the operator provides it.
-- `POST /api/inquiries` is implemented; app context persists inquiry/favorite/notification changes through APIs.
-- Several contracts remain partial or blocked: SMS OTP provider and image storage are absent; runtime DB role bypasses RLS; live migrations have no registry and diverge from checked-in SQL; dashboards/workflows still consume sample data. See `IMPLEMENTATION_PLAN.md` and `API_TEST_REPORT.md`.
+## สมัครสมาชิกและบัญชี
 
-## Phase 2/3 correction
+| Method | Path | สิทธิ์และพฤติกรรม |
+| --- | --- | --- |
+| POST | `/api/auth/register` | สาธารณะ รับ Buyer, Seller และคำขอ Admin โหมด `REGISTRATION_OTP_MODE=demo` บน Production คืน `devOtp` สำหรับใช้บนหน้าจอ |
+| POST | `/api/auth/verify-otp` | สาธารณะ รับรหัส 6 หลักกับ `userId` หรือเบอร์ Buyer/Seller ยืนยันบัญชี ส่วน Admin เข้าคิวรอ Owner |
+| POST | `/api/auth/login` | สาธารณะ สร้างเซสชันเมื่อรหัสผ่านถูกต้องและบัญชี active |
+| POST | `/api/auth/logout` | ยกเลิกเซสชันของผู้ใช้ที่ล็อกอินและล้างคุกกี้ |
+| POST | `/api/auth/forgot-password` | สาธารณะ บน Production ต้องมี webhook ส่งอีเมลและ `APP_URL` เมื่อขาดการตั้งค่าจะตอบ `503` |
+| POST | `/api/auth/reset-password` | สาธารณะ ใช้ reset token ที่ยังใช้ได้เพื่อเปลี่ยนรหัสและยกเลิกเซสชันเดิม |
+| GET, PUT, DELETE | `/api/users/me` | อ่านหรือแก้โปรไฟล์ตัวเอง และปิดบัญชีแบบ soft delete |
+| PUT | `/api/users/me/password` | เปลี่ยนรหัสผ่านตัวเองโดยตรวจรหัสเดิม |
+| GET, PUT | `/api/users/me/settings` | อ่านหรือบันทึกภาษา สกุลเงิน THB และตัวเลือกเครื่องหมายแจ้งเตือนของตัวเอง |
 
-- Historical rows above record Phase 0 status. The target app pages no longer import sample data; public/home, seller, buyer, admin, and owner pages use their APIs (source search verified).
-- `/api/admin/listings/pending` and moderation now require signed role auth. `POST /api/listings` uses session identity and public GET fixes APPROVED status. Inquiry status/message APIs were added and user-scoped via transaction context.
-- `GET /api/seed-mock` now returns 410. Authenticated behavior is not runtime verified: the current `propertylink_app` URL in `.env` fails PostgreSQL authentication. Anonymous route checks and the build results are in `API_TEST_REPORT.md`.
+## Buyer, Seller และการแจ้งเตือน
 
-- Framework เป็น Next.js 15.1.0 (ไม่ใช่ Vite ตาม AGENTS.md ที่แนบมา); `package.json` scripts มี `dev`, `build`, `start`, `lint` แต่ไม่มี test/typecheck script.
-- API อยู่ใน `src/app/api`; Prisma client อยู่ `src/lib/prisma.ts`; transaction context อยู่ `src/lib/db-session.ts`; auth guard อยู่ `src/lib/auth-guard.ts`; error mapping อยู่ `src/lib/db-errors.ts`.
-- Live DB read-only introspection สำเร็จ: `propertylink_db.public`, 20 base tables, 10 functions, 11 triggers (unique trigger names), 3 policies; RLS enabled บน `audit_logs`, `inquiries`, `user_consents` בלבד. Current records counts: users 8, listings 7, categories 5, locations 4, roles 4, inquiries 0; 0 users currently have multiple roles.
-- Live DB มี triggers/functions สำหรับ OTP+active check ตอนสร้าง listing, image count, admin self-approval, listing rate check, owner-only admin assignment, inquiry notifications/contact history และ status history. `fn_check_listing_rate_limit` จำกัด insert listings ใน rolling 24h ไม่ใช่ submit-per-calendar-day. Listing status trigger บันทึก history แต่ไม่ enforce transition matrix.
-- Live DB มี RLS policies เฉพาะ 3 ตารางดังกล่าว; `relforcerowsecurity=false` ทุกตาราง. Policies อาศัย transaction setting `app.user_id`. ไม่ได้ทดสอบการ bypass ด้วย DB application role.
-- Schema/migration drift ชัดเจน: live `listings` มี `location_id` และ columns ใหม่ ไม่ตรง init migration ที่ใช้ province/district/subdistrict; live `listing_images` ใช้ `storage_key`/`image_url` แต่ migration เก็บ `url`; live `roles` ใช้ `code`, migration ใช้ `name`. `_prisma_migrations` ไม่มีอยู่ จึงยืนยันประวัติ rollout ผ่าน Prisma migrations ไม่ได้. Live DB ยืนยัน 20 tables, 10 functions, 11 triggers และ 3 policies (ไม่ใช่ “10 triggers” ตาม prompt).
-- พบ extra routes นอก 31 endpoint: `/api/seed`, `/api/seed-mock`, `/api/listings/:id/images` GET, `/api/listings/:id/reveal-phone` มีในรายการ, owner/admin routes ฯลฯ; seed routes ต้องตรวจว่า production reachable หรือไม่.
-- พบ frontend fetch โดยตรงเพียง `LoginModal.tsx` และ `seller/page.tsx` ใน `src`; หลายหน้ามี sample data หรือยังไม่พบ API consumer.
-- Workspace ไม่มี `.git` metadata ที่ Git CLI ใช้ได้ (`git status` แจ้ง not a git repository); จึงยืนยัน uncommitted changes/diff ไม่ได้.
-- ไม่ได้อ่านหรือพิมพ์ค่า `.env` secret; connection ใช้ได้โดยมีเพียง `DATABASE_URL` ใน `.env`. ยังไม่ได้รัน API/build/lint/tests หรือ UI workflows.
+| Method | Path | สิทธิ์และพฤติกรรม |
+| --- | --- | --- |
+| GET | `/api/buyer/favorites` | Buyer อ่านรายการบันทึกของตัวเอง |
+| POST | `/api/favorites` | Buyer บันทึกประกาศ |
+| DELETE | `/api/favorites/[listing_id]` | Buyer ลบรายการบันทึกของตัวเอง |
+| GET, POST | `/api/inquiries` | Buyer/Seller อ่านข้อความสอบถามที่เกี่ยวข้อง และ Buyer สร้างคำสอบถาม |
+| PUT | `/api/inquiries/[id]` | Buyer/Seller เปลี่ยนสถานะคำสอบถามตามสิทธิ์ของแต่ละฝ่าย |
+| GET, POST | `/api/inquiries/[id]/messages` | Buyer/Seller อ่านและตอบข้อความในคำสอบถามที่ตนมีส่วนร่วม |
+| GET, POST | `/api/seller/listings` | Seller อ่านประกาศของตัวเองหรือสร้างฉบับร่าง |
+| GET, PUT, DELETE | `/api/seller/listings/[id]` | Seller เจ้าของประกาศ อ่าน แก้ หรือลบตามสถานะที่อนุญาต |
+| PUT | `/api/seller/listings/[id]/status` | Seller เปลี่ยนประกาศที่อนุมัติแล้วเป็น `SOLD` หรือ `CLOSED` |
+| GET | `/api/notifications` | ผู้ใช้ที่ล็อกอินอ่านการแจ้งเตือนของตัวเอง |
+| PUT | `/api/notifications/[id]/read` | ทำเครื่องหมายอ่านแล้วทีละรายการของตัวเอง |
+| PUT | `/api/notifications/read-all` | ทำเครื่องหมายอ่านแล้วทุกการแจ้งเตือนของตัวเอง |
+
+## Admin และ Owner
+
+| Method | Path | สิทธิ์และพฤติกรรม |
+| --- | --- | --- |
+| GET | `/api/admin/listings/pending` | Admin/Owner อ่านคิวตรวจประกาศ |
+| PUT | `/api/admin/listings/[id]/moderate` | Admin/Owner ตัดสินประกาศตามสิทธิ์และกฎการตรวจ |
+| GET | `/api/admin/permissions` | Admin/Owner อ่านสิทธิ์ตรวจประกาศ |
+| GET | `/api/admin/reports` | Admin/Owner อ่านรายงานของบัญชีที่ล็อกอิน รับช่วง `days=7`, `30` หรือ `90` |
+| GET | `/api/owner/dashboard` | Owner อ่านตัวเลขภาพรวม |
+| GET, POST | `/api/owner/admin-applications` | Owner อ่านคำขอและอนุมัติหรือปฏิเสธคำขอที่ผ่าน OTP |
+| GET, POST | `/api/owner/admins` | Owner ดูรายชื่อ Admin หรือแต่งตั้งจากบัญชีเดิม |
+| GET, PUT | `/api/owner/permissions` | Owner ดูหรือแก้สิทธิ์รวมของบทบาท Admin |
+| GET | `/api/owner/audit-logs` | Owner อ่านประวัติกิจกรรมแบบแบ่งหน้า |
+| GET | `/api/owner/users` | Owner ค้นหาบัญชีที่เข้าเกณฑ์สำหรับแต่งตั้ง Admin |
+| GET | `/api/seed` | อ่านหมวดหมู่ผ่าน URL เดิม การ seed ทำผ่านคำสั่งบนฐานพัฒนา |
+| GET | `/api/seed-mock` | ปิด API seed ข้อมูลจำลอง คืน `410` |

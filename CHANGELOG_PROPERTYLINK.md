@@ -1,5 +1,20 @@
 # PropertyLink Change Log
 
+## Vercel, Supabase, and demo registration · 2026-11-10
+
+- Deploy Production from GitHub `main` to Vercel in Singapore.
+- Move PostgreSQL and six uploaded images to Supabase. Switch the app to `propertylink_app` and verify RLS on all five RLS-enabled tables.
+- Enable on-screen demo OTP and retain Owner approval for Admin applications.
+- Consolidate the retired implementation and audit documents into the current [project status](PROJECT_STATUS.md), [API inventory](API_INVENTORY.md), and [test report](API_TEST_REPORT.md). Earlier reports remain in [Git history](https://github.com/icekung11/Propertylink/tree/aa71206).
+
+## Workflow translations, encoding fixes and verification — 2026-10-31
+
+- Routed remaining hardcoded Thai messages in registration/OTP and Seller save/submit progress through PreferencesContext. Localized authentication errors at render time and retained account identities and user content.
+- Repaired mojibake in Admin/Owner separators, area units, arrows, check/cross marks, loading text and review placeholder; added related translations.
+- Removed the unused migration archive and its README/status references. Kept both active migrations and the migration lock; no database changes were made.
+- Latest validation: TypeScript PASS; ESLint 0 errors / 23 warnings; production build PASS (38/38 static pages); Prisma validate PASS; local migration status up to date (2 migrations); encoding-pattern scan PASS across 101 relevant files in src/scripts/prisma; git diff --check PASS with a README CRLF normalization warning.
+- Hooks dependencies, img usage and apostrophe escaping warnings remain. HTTP/workflow/RLS/migration replay/browser suites and dependency audit were not rerun in this verification; stored database text was not inspected. Language/Settings remain partially implemented and are not fully verified.
+
 ## Duplicate location keys and seed reuse — 2026-10-20
 
 - Properties filters retain DB IDs for category/location keys. Name-based location filtering renders each display name once. Homepage static category metadata uses stable code IDs for its keys; Seller category options already use DB IDs.

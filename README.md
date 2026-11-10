@@ -2,7 +2,9 @@
 
 เว็บค้นหาและลงประกาศอสังหาริมทรัพย์ รองรับ Buyer, Seller, Admin และ Owner ใช้ Next.js 15, React 19, TypeScript, Tailwind CSS และ Prisma/PostgreSQL
 
-**สถานะ:** ระบบหลักทำแล้ว งานภาษา/Settings ยังอยู่ระหว่างพัฒนา และ SMS ยังไม่ได้เชื่อม ดู [PROJECT_STATUS.md](PROJECT_STATUS.md) ก่อนเริ่มงาน
+**อัปเดต 10 พฤศจิกายน 2026** · [เปิดเว็บ PropertyLink](https://propertylink-tau.vercel.app) · [สถานะโปรเจกต์](PROJECT_STATUS.md) · [API](API_INVENTORY.md) · [รายงานทดสอบ](API_TEST_REPORT.md)
+
+เว็บ Production รันบน Vercel จาก GitHub `main` และใช้ Supabase PostgreSQL กับ Storage ส่วนตัว การสมัครเปิดใช้ OTP จำลองที่แสดงบนหน้าจอ งานภาษาและ Settings ผ่านการตรวจบางส่วน
 
 ## สิ่งที่ต้องติดตั้ง
 
@@ -35,7 +37,7 @@ cp .env.example .env
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-ห้ามส่ง `.env` ขึ้น Git และไม่ต้องใช้ secret หรือฐานข้อมูลจริงของเพื่อน
+เก็บ `.env` ไว้ในเครื่อง และใช้ฐานข้อมูลพัฒนาของตัวเองตามค่าใน `.env.example`
 
 ### ฐานข้อมูลผ่าน Docker (ทางเลือก)
 
@@ -68,6 +70,29 @@ npm run dev
 
 บัญชี demo จาก seed ปิด password login เป็นค่าเริ่มต้น หากต้องการเปิดให้ตั้ง `SEED_PASSWORD` เป็นรหัสผ่านทดสอบส่วนตัวใน `.env` แล้ว seed ใหม่ หรือสมัครบัญชีในโหมดพัฒนาและใช้ OTP ที่หน้าจอแสดง โหมดพัฒนาไม่ได้ส่ง SMS จริง
 
+### เข้าฐาน Supabase สำหรับทีม
+
+เปิด [โปรเจกต์ Supabase](https://supabase.com/dashboard/project/ohakdkprmiourdztyrhc) หลังผู้ดูแลเชิญบัญชีของคุณเข้าโครงการด้วยสิทธิ์ตามงาน หากใช้ DBeaver ให้ขอ PostgreSQL login แยกจากผู้ดูแลและรับรหัสผ่านผ่านช่องทางส่วนตัว [คู่มือสิทธิ์ทีม Supabase](https://supabase.com/docs/guides/platform/access-control)
+
+| ช่องใน DBeaver | ค่า |
+| --- | --- |
+| Host | `aws-0-ap-southeast-1.pooler.supabase.com` |
+| Port | `5432` สำหรับ Session pooler |
+| Database | `postgres` |
+| Username | `<TEAM_DB_ROLE>.ohakdkprmiourdztyrhc` |
+| Password | รหัสของ PostgreSQL login ที่ผู้ดูแลออกให้ |
+| SSL mode | `require` |
+
+ใช้ `<TEAM_DB_ROLE>` แทนด้วยชื่อ role ที่ได้รับจริง ค่าในตารางใช้เตรียม connection ได้ทันทีเมื่อได้รับสิทธิ์ รหัสผ่านและ URI ที่มีรหัสอยู่ให้เก็บนอก GitHub และเก็บบัญชีของทีมแยกจากบัญชีของแอป
+
+## Deploy บน Vercel
+
+- โปรเจกต์ `kitti6/propertylink` เชื่อมกับ GitHub `main` และตั้ง Vercel Functions ที่สิงคโปร์
+- `DATABASE_URL` ใช้บัญชี `propertylink_app` ผ่าน Supabase Transaction pooler พอร์ต `6543` โดยใช้ `sslmode=require`, `schema=public` และ `pgbouncer=true` บัญชีนี้อยู่ภายใต้ RLS ของ 5 ตารางที่เปิดไว้
+- ใช้การเชื่อมต่อผู้ดูแลแยกผ่าน Session pooler หรือ Direct connection สำหรับ `prisma migrate deploy` เก็บค่านั้นเป็น `SUPABASE_MIGRATION_DATABASE_URL` ในเครื่องผู้ดูแล แล้วส่งเป็น `DATABASE_URL` เฉพาะ process ที่รัน migration ฐานใหม่ต้องให้ผู้รัน migration มีสิทธิ์สร้าง role
+- `AUTH_SECRET` และ `SUPABASE_SECRET_KEY` ตั้งฝั่งเซิร์ฟเวอร์ใน Vercel คู่กับ `SUPABASE_URL` รูปอยู่ใน bucket ส่วนตัว `propertylink-images` และลิงก์ `/api/media/:key` ตรวจสิทธิ์ก่อนออก signed URL
+- Production ตั้ง `REGISTRATION_OTP_MODE=demo` ให้ Buyer, Seller และผู้สมัคร Admin ใช้รหัสที่แสดงบนหน้าจอ การสมัคร Admin ยังต้องผ่าน Owner และ OTP จำลองไม่ได้ยืนยันการครอบครองเบอร์จริง
+
 ## คำสั่งที่ใช้บ่อย
 
 | คำสั่ง | การใช้งาน |
@@ -99,7 +124,7 @@ npm run test:browser
 - RLS/migration tests ต้องสร้าง role/ฐานข้อมูลชั่วคราวได้ ให้ใช้ฐานข้อมูลทดสอบส่วนตัว ห้ามใช้ production
 - Browser tests ใช้ Edge บน Windows หรือกำหนด `TEST_BROWSER_PATH` สำหรับ Chrome/Chromium
 - GitHub Actions ตรวจ install, TypeScript, lint และ build โดยไม่ใช้ฐานข้อมูลจริงหรือ secret ของผู้พัฒนา
-- ผลทดสอบเก่าไม่ใช่หลักฐานว่างานภาษา/Settings ปัจจุบันทดสอบครบแล้ว ดู [PROJECT_STATUS.md](PROJECT_STATUS.md)
+- ดูผลและขอบเขตการยืนยันล่าสุดใน [API_TEST_REPORT.md](API_TEST_REPORT.md) ชุดเขียนข้อมูลทั้งหมดให้รันบนฐานทดสอบ
 
 ## โครงสร้างหลัก
 
@@ -111,17 +136,38 @@ src/lib/                  Prisma, auth, translations และ utilities
 src/data/sampleData.ts    ข้อมูล demo สำหรับ seed
 prisma/schema.prisma      โมเดลฐานข้อมูล
 prisma/migrations/        Migration ที่ใช้งาน
-prisma/migration-archive/ ประวัติเก่า ห้ามรันซ้ำทับฐานปัจจุบัน
 scripts/                  Seed และชุดทดสอบ
 public/                   Static assets
 ```
 
 ## ข้อจำกัดก่อนเปิดใช้จริง
 
+### การแปลชื่อและรายละเอียดประกาศ
+
+ระบบแสดงคำแปลที่บันทึกไว้ใน `listings.content_translations` ตามภาษาหลักจาก Home Toggle หรือ Settings และเก็บชื่อกับรายละเอียดต้นฉบับไว้ คำแปลของประกาศเดิมถูกย้ายไปพร้อมฐาน Supabase
+
+คำแปลผูกกับ hash ของชื่อและรายละเอียดต้นฉบับ หากแก้ข้อความ ระบบจะไม่ใช้คำแปลเก่า ประกาศใหม่หรือข้อความที่แก้ใหม่ต้องเพิ่มคำแปลให้ หรือเลือกเชื่อมบริการแปลอัตโนมัติภายหลัง หากไม่มีคำแปลที่ตรงกัน หน้าจอจะแสดงต้นฉบับ
+
+บริการแปลภายนอกเป็นตัวเลือกเสริมสำหรับรายการที่ยังไม่มีคำแปล โดยรองรับ HTTP contract นี้:
+
+- ตั้ง `LISTING_TRANSLATION_URL` เป็น HTTPS endpoint และ `LISTING_TRANSLATION_TOKEN` ใน `.env` ฝั่ง server; HTTP อนุญาตเฉพาะ localhost ใน development
+- ส่ง `POST` พร้อม `Authorization: Bearer <token>` และ JSON `{ "sourceLanguage": "auto", "targetLanguage": "th", "title": "...", "description": "..." }` (`targetLanguage` เป็น `th` หรือ `en`)
+- บริการต้องตอบ JSON `{ "title": "ชื่อฉบับแปล", "description": "รายละเอียดฉบับแปล" }` โดยรักษาข้อมูล ตัวเลข ชื่อเฉพาะ และไม่เพิ่มข้อเท็จจริง
+- URL นี้เป็น contract ของตัวเชื่อม ไม่ใช่ URL ของ Google/DeepL ที่ใส่แทนกันได้โดยตรง; ต้องทำ adapter ตามบริการที่เลือก
+- แปลได้เฉพาะประกาศ `APPROVED` ที่อ่านจากฐานข้อมูล ไม่รับข้อความอิสระจาก client; cache แยกตามเนื้อหาและภาษาอายุ 1 ชั่วโมง และรวมคำขอที่กำลังแปลข้อความเดียวกัน
+- มีขีดจำกัดคำขอต่อ process; ระบบหลาย instance ต้องตั้ง rate limit ร่วมกันที่ gateway เมื่อเปิดใช้งานจริง
+- รายงานทดสอบแยกผลคำแปลที่บันทึกไว้กับการทดสอบตัวเชื่อมโดยใช้บริการจำลอง
+
+### ข้อจำกัดอื่น
+
+- หน้า Admin Reports แสดงสถานะประกาศและผลงานตรวจของบัญชีที่ล็อกอินย้อนหลัง 7/30/90 วันจาก `moderation_actions` โดยนับวันตามเวลาไทยและแบ่งหน้าประวัติ
+- หน้า Owner ใช้จำนวนสิทธิ์ตรวจประกาศจริงและวันแต่งตั้งจริง พร้อม Audit Log แบ่งหน้า; สิทธิ์ยังตั้งรวมตามบทบาท Admin ไม่ใช่แยกรายคน
+- ยอดเข้าชมเริ่มเก็บเมื่อใช้ migration ของ view tracking และเปิดหน้ารายละเอียดประกาศ การเรียก GET API ไม่เพิ่มยอด; signed cookie ป้องกันนับซ้ำในเบราว์เซอร์เดิม 30 นาที โดยไม่มีการสร้างยอดย้อนหลัง
+- คำขอ Admin ที่ผ่าน OTP จะแจ้ง Owner ผ่านกระดิ่งของระบบ
+
 - ยังไม่เชื่อม SMS, อีเมลแจ้งเตือน, browser push และ 2FA
 - อีเมลกู้รหัสผ่านต้องตั้ง webhook ตาม [PROJECT_STATUS.md](PROJECT_STATUS.md)
-- รูปอัปโหลดต้องใช้พื้นที่ถาวร ไม่รวมใน repo
-- ต้องตั้ง application database role/grants สำหรับ production; Docker ในคู่มือนี้ใช้สำหรับพัฒนา
+- รูปเดิมอยู่ใน Supabase Storage แล้ว การอัปโหลดรูปใหม่กับบัญชีจริงบน Production ยังต้องยืนยัน
 - ยังต้องตรวจภาษา/Settings และ browser workflows ทุกบทบาท
 - ยังคงมี lint warnings และช่องโหว่ระดับปานกลางในเครื่องมือพัฒนาตามรายงานล่าสุด
 

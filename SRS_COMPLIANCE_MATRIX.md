@@ -1,4 +1,4 @@
-> Current status (2026-10-31): see [PROJECT_STATUS.md](PROJECT_STATUS.md). This document retains historical October 20 evidence; its remaining-work lists are superseded.
+> Historical requirements baseline. See the [current project status](PROJECT_STATUS.md) and [test report](API_TEST_REPORT.md) for the deployment and registration rules as of 10 November 2026.
 
 # PropertyLink SRS Compliance Matrix (Audit Baseline)
 
@@ -8,7 +8,7 @@ Latest contact update (2026-10-20): PASS for persistence of Phone/Email/LINE on 
 
 ## Current Phase 2 corrections — supersedes earlier status rows
 
-2026-10-20: HTTP regression **83 PASS / 0 FAIL**; targeted seed/ownership/write verification **35 PASS / 0 FAIL**; build/type checking PASS. Full evidence and limitations: [PHASE2_IMPLEMENTATION_REPORT.md](PHASE2_IMPLEMENTATION_REPORT.md).
+2026-10-20: HTTP regression **83 PASS / 0 FAIL**; targeted seed/ownership/write verification **35 PASS / 0 FAIL**; build/type checking PASS. Full evidence is in the [archived Phase 2 report](https://github.com/icekung11/Propertylink/blob/aa71206/PHASE2_IMPLEMENTATION_REPORT.md).
 
 | Requirement | Current result |
 |---|---|
@@ -25,7 +25,7 @@ Latest contact update (2026-10-20): PASS for persistence of Phone/Email/LINE on 
 
 ## Authoritative current status — 2026-10-20
 
-Overall: **PARTIAL; functionality is incomplete**. Current evidence is [SYSTEM_RECHECK.md](SYSTEM_RECHECK.md) and [SYSTEM_RECHECK_RESULTS.json](SYSTEM_RECHECK_RESULTS.json). Earlier sections below are historical and superseded by this update.
+Overall at that recheck: **PARTIAL**. See the [archived system recheck](https://github.com/icekung11/Propertylink/blob/aa71206/SYSTEM_RECHECK.md) for the results from that period.
 
 | Requirement | Current result |
 |---|---|
