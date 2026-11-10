@@ -90,6 +90,7 @@ npm run dev
 - โปรเจกต์ `kitti6/propertylink` เชื่อมกับ GitHub `main` และตั้ง Vercel Functions ที่สิงคโปร์
 - `DATABASE_URL` ใช้บัญชี `propertylink_app` ผ่าน Supabase Transaction pooler พอร์ต `6543` โดยใช้ `sslmode=require`, `schema=public` และ `pgbouncer=true` บัญชีนี้อยู่ภายใต้ RLS ของ 5 ตารางที่เปิดไว้
 - ใช้การเชื่อมต่อผู้ดูแลแยกผ่าน Session pooler หรือ Direct connection สำหรับ `prisma migrate deploy` เก็บค่านั้นเป็น `SUPABASE_MIGRATION_DATABASE_URL` ในเครื่องผู้ดูแล แล้วส่งเป็น `DATABASE_URL` เฉพาะ process ที่รัน migration ฐานใหม่ต้องให้ผู้รัน migration มีสิทธิ์สร้าง role
+- เมื่ออัปเกรดฐานเดิมที่ยังมี `user_roles` ให้รันถึง `20261110000000_expand_user_role` ก่อนนำเว็บเวอร์ชันที่อ่าน `users.role_id` ขึ้นใช้งาน จากนั้นรอให้เว็บเวอร์ชันใหม่รับคำขอบน Production แล้วจึงรัน `20261110001000_remove_user_roles` ฐานใหม่รันทั้งสองรายการต่อกันได้
 - `AUTH_SECRET` และ `SUPABASE_SECRET_KEY` ตั้งฝั่งเซิร์ฟเวอร์ใน Vercel คู่กับ `SUPABASE_URL` รูปอยู่ใน bucket ส่วนตัว `propertylink-images` และลิงก์ `/api/media/:key` ตรวจสิทธิ์ก่อนออก signed URL
 - Production ตั้ง `REGISTRATION_OTP_MODE=demo` ให้ Buyer, Seller และผู้สมัคร Admin ใช้รหัสที่แสดงบนหน้าจอ การสมัคร Admin ยังต้องผ่าน Owner และ OTP จำลองไม่ได้ยืนยันการครอบครองเบอร์จริง
 

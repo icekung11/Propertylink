@@ -3,20 +3,21 @@ import { tryRole } from "@/lib/auth-guard"
 import { withUserContext } from "@/lib/db-session"
 import { handleDatabaseError } from "@/lib/db-errors"
 import { MODERATION_PERMISSIONS } from "@/lib/admin-permissions"
+import { assignUserRole } from "@/lib/user-role"
 
 export async function GET(request: NextRequest) {
   const [owner, authError] = await tryRole(request, ["owner"])
   if (authError) return authError
   try {
     const admins = await withUserContext(owner!.userId, async tx => {
-      const [assignments, grants] = await Promise.all([
-        tx.userRole.findMany({ where: { role: { code: "admin" }, user: { deleted_at: null } },
-          select: { assignedAt: true, user: { select: { id: true, firstName: true, lastName: true, email: true, status: true, createdAt: true } } },
-          orderBy: { assignedAt: "desc" } }),
+      const [accounts, grants] = await Promise.all([
+        tx.user.findMany({ where: { role: { code: "admin" }, deleted_at: null },
+          select: { id: true, firstName: true, lastName: true, email: true, status: true, createdAt: true, roleAssignedAt: true },
+          orderBy: { roleAssignedAt: "desc" } }),
         tx.role_permissions.findMany({ where: { roles: { code: "admin" }, permissions: { code: { in: [...MODERATION_PERMISSIONS] } } }, include: { permissions: { select: { code: true } } } }),
       ]);
       const permissions = grants.map(grant => grant.permissions.code);
-      return assignments.map(assignment => ({ ...assignment.user, assignedAt: assignment.assignedAt, permissions }));
+      return accounts.map(({ roleAssignedAt, ...account }) => ({ ...account, assignedAt: roleAssignedAt, permissions }));
     });
     return NextResponse.json({ admins }, { headers: { "Cache-Control": "private, no-store" } })
   } catch (error) {
@@ -53,32 +54,25 @@ export async function POST(request: NextRequest) {
             id: targetUserId,
             status: "active",
             deleted_at: null,
-            userRoles: { none: { role: { code: "owner" } } },
+            OR: [{ roleId: null }, { role: { isNot: { code: "owner" } } }],
           },
-          select: { id: true, userRoles: { select: { role: { select: { code: true } } } } },
+          select: { id: true, role: { select: { code: true } } },
         }),
         tx.role.findUnique({ where: { code: "admin" } }),
       ])
       if (!target) return { error: "USER_NOT_FOUND" as const }
       if (!adminRole) return { error: "ADMIN_ROLE_MISSING" as const }
-      if (target.userRoles.some(item => item.role.code === "admin")) return { error: "ALREADY_ADMIN" as const }
+      if (target.role?.code === "admin") return { error: "ALREADY_ADMIN" as const }
 
       // Enforce one role at a time and invalidate existing sessions after assignment.
-      await tx.userRole.deleteMany({ where: { userId: targetUserId } })
-      const assigned = await tx.userRole.create({
-        data: {
-          userId: targetUserId,
-          roleId: adminRole.id,
-          assigned_by: owner!.userId,
-        },
-      })
+      const assigned = await assignUserRole(tx, targetUserId, adminRole.id, owner!.userId)
       await tx.user.update({
         where: { id: targetUserId },
         data: { token_version: { increment: 1 } },
       })
       await tx.audit_logs.create({ data: { actor_user_id: owner!.userId, actor_user_email: owner!.email,
         action: "ADMIN_ROLE_ASSIGNED", entity_type: "users", entity_id: targetUserId,
-        details: { before: target.userRoles[0]?.role.code ?? 'unassigned', after: 'admin' } } });
+        details: { before: target.role?.code ?? 'unassigned', after: 'admin' } } });
       return { assigned }
     })
 

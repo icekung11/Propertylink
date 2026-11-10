@@ -4,7 +4,7 @@ import { withUserContext } from '@/lib/db-session';
 
 export async function GET(request: NextRequest) {
   const [user, error] = await tryAuth(request); if (error) return error;
-  const profile = await withUserContext(user!.userId, tx => tx.user.findUnique({ where: { id: user!.userId }, select: { id: true, email: true, firstName: true, lastName: true, phone: true, status: true, kyc_status: true, createdAt: true, userRoles: { include: { role: true } } } }));
+  const profile = await withUserContext(user!.userId, tx => tx.user.findUnique({ where: { id: user!.userId }, select: { id: true, email: true, firstName: true, lastName: true, phone: true, status: true, kyc_status: true, createdAt: true, role: { select: { code: true } } } }));
   if (!profile) return NextResponse.json({ error: 'User not found' }, { status: 404 });
   return NextResponse.json({
     user: {
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
       status: profile.status,
       kycStatus: profile.kyc_status,
       createdAt: profile.createdAt,
-      roles: profile.userRoles.map(({ role }) => role.code.toUpperCase()),
+      roles: profile.role ? [profile.role.code.toUpperCase()] : [],
     },
   });
 }

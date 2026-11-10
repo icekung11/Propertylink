@@ -18,7 +18,7 @@ export async function POST(request: Request) {
 
     const user = await prisma.user.findUnique({
       where: { email },
-      include: { userRoles: { include: { role: true } } },
+      include: { role: { select: { code: true } } },
     });
     if (!user) return NextResponse.json({ error: 'Email or password is incorrect.' }, { status: 401 });
 
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'This account is not available for sign in.' }, { status: 403 });
     }
 
-    const roles = user.userRoles.map(({ role }) => role.code.toLowerCase());
+    const roles = user.role ? [user.role.code.toLowerCase()] : [];
     if (roles.length !== 1 || !['owner', 'admin', 'seller', 'buyer'].includes(roles[0])) {
       return NextResponse.json({ error: 'Account role is not configured correctly.' }, { status: 403 });
     }

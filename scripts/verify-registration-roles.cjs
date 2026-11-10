@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const {randomBytes,randomInt,randomUUID} = require('node:crypto');
 const {PrismaClient} = require('@prisma/client');
 const p = new PrismaClient();
-const base = 'http://localhost:3000';
+const base = process.env.AUDIT_BASE_URL || 'http://localhost:3000';
 const checks = [];
 const fixtures = [];
 function check(label,pass) {
@@ -18,14 +18,17 @@ async function request(label,method,url,expected,body,cookie) {
   return {data,cookie:response.headers.get('set-cookie')?.split(';')[0]};
 }
 async function main() {
-  for(const role of ['owner','admin','buyer','seller']) {
+  if (![base, process.env.DATABASE_URL].every(url => ['localhost', '127.0.0.1'].includes(new URL(url).hostname))) {
+    throw Error('Local server and database required');
+  }
+  for(const role of ['buyer','seller']) {
     const email=`register-check-${role}-${randomUUID()}@example.invalid`;
     fixtures.push(email);
     const password=randomBytes(24).toString('base64url');
     const registration=await request(`${role}: register 201`,'POST','/api/auth/register',201,{email,password,firstName:'Registration',lastName:'Verification',phone:`+6698${randomInt(10000000,99999999)}`,role,termsAccepted:true});
     const id=registration.data.userId;
-    const roles=await p.userRole.findMany({where:{userId:id},include:{role:true}});
-    check(`${role}: exactly one matching DB role`,roles.length===1&&roles[0].role.code===role);
+    const account=await p.user.findUniqueOrThrow({where:{id},include:{role:true}});
+    check(`${role}: exactly one matching DB role`,account.role?.code===role&&!!account.roleAssignedAt);
     await request(`${role}: unverified login denied`,'POST','/api/auth/login',403,{email,password});
     await request(`${role}: verify OTP 200`,'POST','/api/auth/verify-otp',200,{userId:id,otpCode:registration.data.devOtp});
     const login=await request(`${role}: password login 200`,'POST','/api/auth/login',200,{email,password});
@@ -46,7 +49,6 @@ main().catch(error=>{if(!checks.some(c=>!c.pass))checks.push({label:'Unexpected 
       await p.$transaction(async tx=>{
         await tx.user_consents.deleteMany({where:{user_id:user.id}});
         await tx.otp_verifications.deleteMany({where:{user_id:user.id}});
-        await tx.userRole.deleteMany({where:{userId:user.id}});
         await tx.user.delete({where:{id:user.id,email}});
       });
     }

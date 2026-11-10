@@ -21,7 +21,7 @@ function idFor(key) {
 function auth(user) {
   const iat=Math.floor(Date.now()/1000);
   const h=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url');
-  const b=Buffer.from(JSON.stringify({userId:user.id,email:user.email,primaryRole:user.userRoles[0].role.code,tokenVersion:user.token_version,iat,exp:iat+1800,iss:'propertylink'})).toString('base64url');
+  const b=Buffer.from(JSON.stringify({userId:user.id,email:user.email,primaryRole:user.role.code,tokenVersion:user.token_version,iat,exp:iat+1800,iss:'propertylink'})).toString('base64url');
   return `${h}.${b}.${createHmac('sha256',process.env.AUTH_SECRET).update(`${h}.${b}`).digest('base64url')}`;
 }
 function check(label,pass) { checks.push({label,pass:!!pass});console.log(`${pass?'PASS':'FAIL'} ${label}`);if(!pass)throw new Error(label); }
@@ -37,7 +37,7 @@ async function main() {
   execFileSync(process.execPath,['scripts/seed-db.cjs'],{stdio:'pipe'});
   check('Seed rerun preserves record counts',JSON.stringify(before)===JSON.stringify(await snapshot()));
   for(const key of ['buyer-001','buyer-002','seller-001','admin-001']) {
-    users[key]=await p.user.findUnique({where:{id:idFor(`user:${key}`)},include:{userRoles:{include:{role:true}}}});
+    users[key]=await p.user.findUnique({where:{id:idFor(`user:${key}`)},include:{role:true}});
     if(!users[key])throw new Error('Run seed before phase2 verification.');
   }
   const categories=await (await fetch(base+'/api/categories')).json();

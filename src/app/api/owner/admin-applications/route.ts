@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { tryRole } from '@/lib/auth-guard';
 import { withUserContext } from '@/lib/db-session';
+import { assignUserRole } from '@/lib/user-role';
 import { handleDatabaseError } from '@/lib/db-errors';
 
 export async function GET(request: NextRequest) {
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest) {
           phone_verified_at: application.phone_verified_at, pdpa_accepted_at: application.consent_at,
         } });
         userId = user.id;
-        await tx.userRole.create({ data: { userId, roleId: role.id, assigned_by: owner!.userId } });
+        await assignUserRole(tx, userId, role.id, owner!.userId);
       }
       const status = action === 'approve' ? 'approved' : 'rejected';
       const rejection = action === 'reject' ? reason.trim() : null;

@@ -119,14 +119,14 @@ export async function requireAuth(request: NextRequest): Promise<AuthUser> {
       status: true,
       deleted_at: true,
       token_version: true,
-      userRoles: { select: { role: { select: { code: true } } } },
+      role: { select: { code: true } },
     },
   });
   if (!user || user.status !== 'active' || user.deleted_at || user.token_version !== claims.tokenVersion) {
     throw NextResponse.json({ error: 'Session is no longer valid. Please log in again.' }, { status: 401 });
   }
 
-  const roles = user.userRoles.map(({ role }) => role.code.toLowerCase());
+  const roles = user.role ? [user.role.code.toLowerCase()] : [];
   if (roles.length !== 1 || !ALLOWED_ROLES.has(roles[0])) {
     throw NextResponse.json({ error: 'Account role is not configured correctly.' }, { status: 403 });
   }

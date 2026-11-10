@@ -16,7 +16,7 @@ function token(user, overrides = {}) {
   const now = Math.floor(Date.now() / 1000);
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
   const payload = Buffer.from(JSON.stringify({
-    userId: user.id, email: user.email, primaryRole: user.userRoles[0].role.code,
+    userId: user.id, email: user.email, primaryRole: user.role.code,
     tokenVersion: user.token_version, iat: now, exp: now + 1800,
     iss: 'propertylink', ...overrides,
   })).toString('base64url');
@@ -72,12 +72,12 @@ async function main() {
   const missingContracts = contracts.filter(c => !routes.some(r => r.method === c.method && r.path === c.path));
   const identity = await prisma.$queryRawUnsafe('SELECT current_user AS role, current_database() AS database');
   const users = await prisma.user.findMany({where: {status: 'active', deleted_at: null},
-    select: {id: true, email: true, token_version: true, userRoles: {select: {role: {select: {code: true}}}}}});
+    select: {id: true, email: true, token_version: true, role: {select: {code: true}}}});
   const roleCounts = {};
   const configured = Buffer.byteLength(process.env.AUTH_SECRET || '', 'utf8') >= 32;
   for (const user of users) {
-    if (user.userRoles.length !== 1) continue;
-    const role = user.userRoles[0].role.code;
+    if (!user.role) continue;
+    const role = user.role.code;
     roleCounts[role] = (roleCounts[role] || 0) + 1;
     if (configured && !sessions[role]) sessions[role] = {user, token: token(user)};
   }
@@ -186,9 +186,9 @@ async function main() {
   const contactAdapter = adapterModule.exports.adaptListing({id:missing,contactEmail:'seed@example.invalid',contactLine:'@seed'});
   const sourceChecks = {imageAdapterAcceptsDatabaseImageUrl:adapterImages.length===1,
     listingContactMapping:contactAdapter.sellerEmail==='seed@example.invalid'&&contactAdapter.sellerLine==='@seed'};
-  const constraints = await prisma.$queryRawUnsafe("SELECT conname AS name, pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='public.user_roles'::regclass AND contype IN ('u','p') ORDER BY conname");
+  const constraints = await prisma.$queryRawUnsafe("SELECT conname AS name, pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='public.users'::regclass AND conname IN ('fk_users_role','chk_users_role_assignment') ORDER BY conname");
   const registry = await prisma.$queryRawUnsafe("SELECT to_regclass('public._prisma_migrations') IS NOT NULL AS exists");
-  const roleIndexes = await prisma.$queryRawUnsafe("SELECT indexname AS name, indexdef AS definition FROM pg_indexes WHERE schemaname='public' AND tablename='user_roles' ORDER BY indexname");
+  const roleIndexes = await prisma.$queryRawUnsafe("SELECT indexname AS name, indexdef AS definition FROM pg_indexes WHERE schemaname='public' AND tablename='users' AND indexname='idx_users_role' ORDER BY indexname");
   const rlsTables = await prisma.$queryRawUnsafe("SELECT relname AS table, relrowsecurity AS enabled, relforcerowsecurity AS forced FROM pg_class WHERE oid IN ('public.inquiries'::regclass,'public.audit_logs'::regclass,'public.user_consents'::regclass) ORDER BY relname");
   const report = {at:new Date().toISOString(), base, database:identity[0], authConfigured:configured,
     inventory:{required:contracts.length,methods:routes.length,routeFiles:new Set(routes.map(r=>r.path)).size,missingContracts},

@@ -10,9 +10,9 @@ export async function GET(request: NextRequest) {
     const dashboard = await withUserContext(owner!.userId, async (tx) => {
       const [users, buyerUsers, sellerUsers, adminUsers, listings, approvedListings, pendingListings, soldListings, revenue, categoryRows, views, auditEvents] = await Promise.all([
         tx.user.count({ where: { deleted_at: null } }),
-        tx.user.count({ where: { deleted_at: null, userRoles: { some: { role: { code: 'buyer' } } } } }),
-        tx.user.count({ where: { deleted_at: null, userRoles: { some: { role: { code: 'seller' } } } } }),
-        tx.user.count({ where: { deleted_at: null, userRoles: { some: { role: { code: 'admin' } } } } }),
+        tx.user.count({ where: { deleted_at: null, role: { code: 'buyer' } } }),
+        tx.user.count({ where: { deleted_at: null, role: { code: 'seller' } } }),
+        tx.user.count({ where: { deleted_at: null, role: { code: 'admin' } } }),
         tx.listing.count(),
         tx.listing.count({ where: { status: 'APPROVED' } }),
         tx.listing.count({ where: { status: 'PENDING' } }),

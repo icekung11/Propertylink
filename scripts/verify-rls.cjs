@@ -16,7 +16,7 @@ async function main() {
     where: {
       status: "active",
       deleted_at: null,
-      userRoles: { some: { role: { code: "buyer" } } },
+      role: { code: "buyer" },
     },
     take: 2,
   })
@@ -25,7 +25,7 @@ async function main() {
     where: {
       status: "active",
       deleted_at: null,
-      userRoles: { some: { role: { code: "owner" } } },
+      role: { code: "owner" },
     },
   })
   const allInquiries = await p.inquiry.findMany({

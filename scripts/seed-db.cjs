@@ -132,13 +132,13 @@ async function main() {
           select: {
             email: true,
             password_hash: true,
-            userRoles: { select: { role: { select: { code: true } } } },
+            role: { select: { code: true } },
           },
         })
         if (
           existing &&
           (existing.email !== email ||
-            existing.userRoles.some((r) => r.role.code !== role))
+            (existing.role && existing.role.code !== role))
         )
           throw new Error(`Seed identity conflict: ${key}`)
         const [firstName, ...last] = name.split(" ")
@@ -161,11 +161,7 @@ async function main() {
               ? { password_hash: passwordHash() }
               : {},
         })
-        await tx.userRole.upsert({
-          where: { userId_roleId: { userId: id, roleId: roles[role].id } },
-          create: { userId: id, roleId: roles[role].id },
-          update: {},
-        })
+        if (!existing?.role) await tx.$queryRaw`SELECT assign_user_role(${id}::uuid, ${roles[role].id}::integer)`
         users.set(key, user)
         return user
       }

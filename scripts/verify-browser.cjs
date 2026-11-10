@@ -43,7 +43,7 @@ async function main() {
     },
   })
   const role = await p.role.findUniqueOrThrow({ where: { code: "buyer" } })
-  await p.userRole.create({ data: { userId: user.id, roleId: role.id } })
+  await p.$queryRaw`SELECT assign_user_role(${user.id}::uuid, ${role.id}::integer)`
   const listing = await p.listing.findFirstOrThrow({
     where: { status: "APPROVED" },
   })

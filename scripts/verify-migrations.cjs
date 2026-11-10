@@ -26,13 +26,13 @@ async function main() {
   try {
     const [{ tables }] =
       await test.$queryRaw`SELECT count(*)::int AS tables FROM information_schema.tables WHERE table_schema='public' AND table_name <> '_prisma_migrations'`
-    if (tables !== 21) throw new Error("Expected 21 application tables including user settings")
-    const [{ count }] =
-      await test.$queryRaw`SELECT count(*)::int AS count FROM pg_indexes WHERE indexname='uq_user_single_role'`
-    if (count !== 1) throw new Error("Single-role constraint absent")
-    console.log(
-      "PASS migration chain replays on an empty database (21 tables, single-role unique index).",
-    )
+    if (tables !== 21) throw new Error("Expected 21 application tables")
+    const [schema] = await test.$queryRaw`
+      SELECT to_regclass('public.user_roles') IS NULL AS old_table_removed,
+        EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.users'::regclass AND conname = 'fk_users_role') AS role_fk
+    `
+    if (!schema.old_table_removed || !schema.role_fk) throw new Error("Expected one role foreign key on users")
+    console.log("PASS migration chain replays on an empty database (21 tables, role foreign key on users).")
     for (let run = 0; run < 2; run++) {
       const seeded = spawnSync(process.execPath, ["scripts/seed-db.cjs"], {
         env: {

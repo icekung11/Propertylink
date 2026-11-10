@@ -2,6 +2,7 @@ import { createHash, randomInt } from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { withUserContext } from '@/lib/db-session';
+import { assignUserRole } from '@/lib/user-role';
 
 import { hashPassword } from "@/lib/password";
 
@@ -92,7 +93,7 @@ export async function POST(request: Request) {
           expires_at: expiresAt,
         },
       });
-      await tx.userRole.create({ data: { userId: user.id, roleId: targetRole.id } });
+      await assignUserRole(tx, user.id, targetRole.id);
       await tx.user_consents.createMany({
         data: ['terms_of_service', 'pdpa'].map((consent_type) => ({
           user_id: user.id,

@@ -73,7 +73,7 @@ async function fixture(role) {
   })
   users.push(user.id)
   const found = await p.role.findUniqueOrThrow({ where: { code: role } })
-  await p.userRole.create({ data: { userId: user.id, roleId: found.id } })
+  await p.$queryRaw`SELECT assign_user_role(${user.id}::uuid, ${found.id}::integer)`
   return { ...user, auth: token(user, role) }
 }
 async function main() {
@@ -84,7 +84,7 @@ async function main() {
     where: {
       status: "active",
       deleted_at: null,
-      userRoles: { some: { role: { code: "owner" } } },
+      role: { code: "owner" },
     },
   })
   const ownerAuth = token(owner, "owner")
