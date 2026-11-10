@@ -1,18 +1,12 @@
 "use client";
-import { useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { useState } from 'react';
 import { usePreferences } from '@/context/PreferencesContext';
 import type { Language } from '@/lib/preferences';
-
-const OPTIONS = [
-  { language: 'th', label: 'TH', name: 'ภาษาไทย' },
-  { language: 'en', label: 'EN', name: 'English' },
-] as const;
 
 function Flag({ language }: { language: Language }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 60 30" preserveAspectRatio="none"
-      className="h-3.5 w-5 shrink-0 overflow-hidden rounded-[3px] shadow-sm ring-1 ring-black/10">
+      className="h-3.5 w-5 shrink-0 overflow-hidden rounded-[3px]">
       {language === 'th' ? (
         <>
           <path fill="#a51931" d="M0 0h60v30H0z" />
@@ -34,71 +28,36 @@ function Flag({ language }: { language: Language }) {
 
 export default function HomeLanguageToggle() {
   const { preferences, loading, savePreferences, translateText } = usePreferences();
-  const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const optionsId = useId();
+  const [hasError, setHasError] = useState(false);
   const current = preferences.language;
+  const next = current === 'th' ? 'en' : 'th';
 
-  useEffect(() => {
-    if (!open) return;
-    const dismiss = (event: PointerEvent) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', dismiss);
-    return () => document.removeEventListener('pointerdown', dismiss);
-  }, [open]);
-
-  async function selectLanguage(language: Language) {
-    setError('');
-    if (language !== current) {
-      setSaving(true);
-      try {
-        await savePreferences({ ...preferences, language });
-      } catch {
-        setError('Unable to save settings.');
-        return;
-      } finally {
-        setSaving(false);
-      }
+  async function switchLanguage() {
+    setHasError(false);
+    setSaving(true);
+    try {
+      await savePreferences({ ...preferences, language: next });
+    } catch {
+      setHasError(true);
+    } finally {
+      setSaving(false);
     }
-    setOpen(false);
-    trigger.current?.focus();
   }
 
   return (
-    <div ref={root} className="relative shrink-0"
-      onKeyDown={event => {
-        if (event.key === 'Escape' && open) {
-          setOpen(false);
-          trigger.current?.focus();
-        }
-      }}>
-      <button ref={trigger} type="button" disabled={loading}
-        aria-label={translateText('Language')} aria-expanded={open} aria-controls={optionsId}
-        onClick={() => { setError(''); setOpen(!open); }}
-        className="flex h-11 items-center gap-1.5 rounded-lg border border-[#CBD9E8] bg-linear-to-b from-white to-[#EDF4FC] px-2 text-xs font-bold text-[#10243E] shadow-[0_2px_0_#D9E5F3,0_4px_8px_#102B4B14] transition-colors hover:border-[#7DADE3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1672DC] disabled:opacity-50">
+    <div className="relative shrink-0">
+      <button type="button" disabled={loading || saving}
+        aria-label={current === 'th' ? 'เปลี่ยนเป็นภาษาอังกฤษ' : 'Switch to Thai'}
+        onClick={switchLanguage}
+        className="flex h-11 items-center gap-1.5 rounded-lg border border-[#CBD9E8] bg-[#F3F7FC] px-2 text-xs font-bold text-[#10243E] transition-colors hover:border-[#7DADE3] hover:bg-[#EAF3FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1672DC] disabled:opacity-50">
         <Flag language={current} />
         <span>{current.toUpperCase()}</span>
-        <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 text-[#526A83] transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && (
-        <div id={optionsId} role="group" aria-label={translateText('Language')}
-          className="absolute right-0 top-full z-20 mt-2 w-40 rounded-xl border border-[#D9E5F3] bg-white p-1.5 shadow-[0_10px_25px_#102B4B26,0_2px_5px_#102B4B1A]">
-          {OPTIONS.map(option => (
-            <button key={option.language} type="button" lang={option.language}
-              aria-pressed={current === option.language} disabled={loading || saving}
-              onClick={() => void selectLanguage(option.language)}
-              className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#1672DC] disabled:opacity-50 ${current === option.language ? 'bg-[#EAF3FF] text-[#125BB8]' : 'text-[#10243E] hover:bg-[#F2F6FB]'}`}>
-              <Flag language={option.language} />
-              <span className="flex-1">{option.name}</span>
-              {current === option.language && <Check aria-hidden="true" className="h-4 w-4" />}
-            </button>
-          ))}
-          {error && <p role="alert" className="px-2.5 py-2 text-xs text-red-700">{translateText(error)}</p>}
-        </div>
+      {hasError && (
+        <p role="alert" className="absolute right-0 top-full z-20 mt-2 w-40 rounded-lg border border-red-200 bg-white px-2.5 py-2 text-xs text-red-700">
+          {translateText('Unable to save settings.')}
+        </p>
       )}
     </div>
   );
