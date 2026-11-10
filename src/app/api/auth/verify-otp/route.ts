@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { withUserContext } from '@/lib/db-session';
 import { handleDatabaseError } from '@/lib/db-errors';
 
 const MAX_ATTEMPTS = 5;
@@ -25,7 +26,9 @@ export async function POST(request: Request) {
     }
 
     {
-      const applicationResult = await prisma.$transaction(async (tx) => {
+      const applicationResult = await withUserContext(null, async (tx) => {
+        await tx.$queryRaw`SELECT set_config('app.application_id', ${userId}, true),
+          set_config('app.application_phone', ${phone}, true)`;
         const [application] = await tx.$queryRaw<Array<{ id: string; status: string; attempts: number; otp_hash: string; otp_expires_at: Date }>>`
           SELECT id,status,attempts,otp_hash,otp_expires_at FROM admin_applications
           WHERE (${userId} <> '' AND id=NULLIF(${userId},'')::uuid)

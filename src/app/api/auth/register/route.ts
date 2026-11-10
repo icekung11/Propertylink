@@ -1,6 +1,7 @@
 import { createHash, randomInt } from 'crypto';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { withUserContext } from '@/lib/db-session';
 
 import { hashPassword } from "@/lib/password";
 
@@ -38,9 +39,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Accept the Terms of Use and Privacy Policy to continue.' }, { status: 400 });
     }
 
-    // No SMS provider is configured in this project. Never create a production account
-    // while implying an OTP was delivered when there is no delivery integration.
-    if (process.env.NODE_ENV === 'production') {
+    // Only an explicit server configuration enables the existing simulator in production.
+    if (process.env.NODE_ENV === 'production' && process.env.REGISTRATION_OTP_MODE !== 'demo') {
       return NextResponse.json({ error: 'Phone verification is temporarily unavailable.' }, { status: 503 });
     }
 
@@ -51,28 +51,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'An account with this email or phone number already exists.' }, { status: 409 });
     }
 
-    await prisma.$executeRaw`DELETE FROM admin_applications
-      WHERE (email=${email} OR phone=${phone}) AND status='pending_verification' AND otp_expires_at <= now()`;
-    const pending = await prisma.$queryRaw<Array<{ id: string }>>`
-      SELECT id FROM admin_applications WHERE (email=${email} OR phone=${phone})
-      AND status IN ('pending_verification','pending') LIMIT 1`;
-    if (pending.length) return NextResponse.json({ error: 'An application with this email or phone number is already pending.' }, { status: 409 });
-    if (roleCode === 'admin') {
-      const code = randomInt(100000, 1000000).toString();
-      const passwordHash = await hashPassword(password);
-      const otpHash = hashOtp(code);
-      const expires = new Date(Date.now() + 10 * 60 * 1000);
-      const [application] = await prisma.$queryRaw<Array<{ id: string }>>`
-        INSERT INTO admin_applications (email,phone,first_name,last_name,password_hash,otp_hash,otp_expires_at)
-        VALUES (${email},${phone},${firstName},${lastName},${passwordHash},${otpHash},${expires}) RETURNING id`;
-      return NextResponse.json({ userId: application.id, phone, status: 'pending_verification', deliveryConfigured: false, devOtp: code }, { status: 201 });
-    }
-
     const otpCode = randomInt(100000, 1000000).toString();
+    const otpHash = hashOtp(otpCode);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
     const acceptedAt = new Date();
     const passwordHash = await hashPassword(password);
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await withUserContext(null, async (tx) => {
+      await tx.$queryRaw`SELECT set_config('app.registration_email', ${email}, true),
+        set_config('app.registration_phone', ${phone}, true)`;
+      await tx.$executeRaw`DELETE FROM admin_applications
+        WHERE (email=${email} OR phone=${phone}) AND status='pending_verification' AND otp_expires_at <= now()`;
+      const pending = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM admin_applications WHERE (email=${email} OR phone=${phone})
+        AND status IN ('pending_verification','pending') LIMIT 1`;
+      if (pending.length) return null;
+      if (roleCode === 'admin') {
+        const [application] = await tx.$queryRaw<Array<{ id: string }>>`
+          INSERT INTO admin_applications (email,phone,first_name,last_name,password_hash,otp_hash,otp_expires_at)
+          VALUES (${email},${phone},${firstName},${lastName},${passwordHash},${otpHash},${expiresAt}) RETURNING id`;
+        return { id: application.id, phone, status: 'pending_verification' };
+      }
       const user = await tx.user.create({
         data: {
           email,
@@ -89,7 +87,7 @@ export async function POST(request: Request) {
         data: {
           user_id: user.id,
           phone,
-          otp_code: hashOtp(otpCode),
+          otp_code: otpHash,
           purpose: 'register',
           expires_at: expiresAt,
         },
@@ -107,8 +105,9 @@ export async function POST(request: Request) {
       return user;
     });
 
+    if (!result) return NextResponse.json({ error: 'An application with this email or phone number is already pending.' }, { status: 409 });
     return NextResponse.json({
-      message: 'Account created. Enter the development OTP to verify your phone.',
+      message: 'Enter the demo OTP shown on screen.',
       userId: result.id,
       phone: result.phone,
       status: result.status,
@@ -117,7 +116,7 @@ export async function POST(request: Request) {
     }, { status: 201 });
   } catch (error: any) {
     console.error('[Register failed]', error?.name, error?.code);
-    if (error?.code === 'P2002') {
+    if (error?.code === 'P2002' || (error?.code === 'P2010' && error.meta?.code === '23505')) {
       return NextResponse.json({ error: 'An account with this email or phone number already exists.' }, { status: 409 });
     }
     return NextResponse.json({ error: 'Unable to register right now.' }, { status: 503 });

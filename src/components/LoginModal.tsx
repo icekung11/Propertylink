@@ -463,10 +463,12 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                     {translateText("Verify OTP")}
                   </h2>
                   <p className="text-[#66758A] text-sm mb-4">
-                    {translateText("A 6-digit code has been sent to")}{" "}
-                    <span className="font-semibold text-[#10243E]">
-                      {reg.phone}
-                    </span>
+                    {devOtpCode ? translateText("Use the demo code shown below.") : (
+                      <>
+                        {translateText("A 6-digit code has been sent to")}{" "}
+                        <span className="font-semibold text-[#10243E]">{reg.phone}</span>
+                      </>
+                    )}
                   </p>
 
                   {}
@@ -474,7 +476,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                     <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-5 text-left">
                       <div className="flex items-center gap-1.5 text-amber-800 text-xs font-semibold mb-1">
                         <AlertCircle className="w-4 h-4" />
-                        <span>{translateText("Development Mode")}</span>
+                        <span>{translateText("Demo OTP")}</span>
                       </div>
                       <p className="text-xs text-amber-900">
                         {translateText("Your OTP code is:")}{" "}

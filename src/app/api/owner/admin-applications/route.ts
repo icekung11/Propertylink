@@ -40,15 +40,19 @@ export async function POST(request: NextRequest) {
         } });
         userId = user.id;
         await tx.userRole.create({ data: { userId, roleId: role.id, assigned_by: owner!.userId } });
-        await tx.user_consents.createMany({ data: ['terms_of_service','pdpa'].map(consent_type => ({
-          user_id: user.id, consent_type, version: '1.0', is_accepted: true, accepted_at: application.consent_at,
-        })) });
       }
       const status = action === 'approve' ? 'approved' : 'rejected';
       const rejection = action === 'reject' ? reason.trim() : null;
       await tx.$executeRaw`UPDATE admin_applications SET status=${status}, reviewed_at=now(),
         reviewed_by=${owner!.userId}::uuid, rejection_reason=${rejection}, user_id=${userId}::uuid,
         password_hash=NULL WHERE id=${id}::uuid`;
+      if (userId) {
+        await tx.$executeRaw`INSERT INTO user_consents (user_id, consent_type, version, is_accepted, accepted_at)
+          SELECT ${userId}::uuid, consent_type, '1.0', true, a.consent_at
+          FROM admin_applications a
+          CROSS JOIN (VALUES ('terms_of_service'), ('pdpa')) AS accepted(consent_type)
+          WHERE a.id = ${id}::uuid`;
+      }
       await tx.audit_logs.create({ data: { actor_user_id: owner!.userId, actor_user_email: owner!.email,
         action: action === 'approve' ? 'ADMIN_APPLICATION_APPROVED' : 'ADMIN_APPLICATION_REJECTED',
         entity_type: 'admin_applications', entity_id: id,

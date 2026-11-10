@@ -157,6 +157,9 @@ Enter OTP Code	กรอกรหัส OTP
 Verify Your Phone	ยืนยันหมายเลขโทรศัพท์
 Phone verification	การยืนยันหมายเลขโทรศัพท์
 A 6-digit code has been sent to	ระบบส่งรหัส 6 หลักไปยัง
+Use the demo code shown below.	ใช้รหัส OTP จำลองที่แสดงด้านล่าง
+Demo OTP	OTP จำลอง
+Phone verification is temporarily unavailable.	ไม่สามารถยืนยันเบอร์โทรศัพท์ได้ในขณะนี้
 Enter the 6-digit code	กรอกรหัส 6 หลัก
 Verify OTP	ยืนยันรหัส OTP
 Development Mode	โหมดพัฒนา
