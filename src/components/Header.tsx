@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import NotificationDropdown from './NotificationDropdown';
+import HomeLanguageToggle from './HomeLanguageToggle';
 
 const NAV_LINKS = [
   { to: '/', label: 'Home' },
@@ -39,6 +40,7 @@ export default function Header() {
   const displayUnreadCount = preferences.showUnreadBadge ? unreadCount : 0;
   const router = useRouter();
   const pathname = usePathname();
+  const showLanguage = pathname === '/';
   const [menuOpen, setMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -92,13 +94,13 @@ export default function Header() {
       <header className="sticky top-0 z-40 bg-white border-b border-[#D9E1EA]">
         <div className="max-w-[1280px] mx-auto px-3 sm:px-6 md:px-8 h-16 flex items-center gap-2 lg:gap-6">
           <Link href={workspacePath ?? '/'}
-            className="flex items-center gap-2 shrink-0 group"
+            className={`flex items-center shrink-0 group ${showLanguage ? 'gap-1.5 sm:gap-2' : 'gap-2'}`}
             aria-label={workspacePath ? 'PropertyLink workspace' : 'PropertyLink home'}
           >
-            <div className="w-8 h-8 bg-[#1672DC] rounded-lg flex items-center justify-center">
+            <div className={`bg-[#1672DC] rounded-lg flex items-center justify-center ${showLanguage ? 'size-7 sm:size-8' : 'size-8'}`}>
               <Home className="w-4.5 h-4.5 text-white" aria-hidden="true" />
             </div>
-            <span className="font-bold text-[#10243E] text-lg">
+            <span className={`font-bold text-[#10243E] ${showLanguage ? 'text-sm max-[380px]:hidden sm:text-lg' : 'text-lg'}`}>
               Property<span className="text-[#1672DC]">Link</span>
             </span>
           </Link>
@@ -135,7 +137,7 @@ export default function Header() {
             </nav>
           )}
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className={`ml-auto flex items-center ${showLanguage ? 'gap-1.5 sm:gap-2' : 'gap-2'}`}>
             {!isStaff && (
   <button
                 onClick={handleFavorites}
@@ -235,12 +237,14 @@ export default function Header() {
                 </button>
                 <button
                   onClick={() => setShowLoginModal(true)}
-                  className="px-4 py-2 text-sm font-semibold bg-[#1672DC] text-white rounded-lg hover:bg-[#125BB8] transition-colors"
+                  className={`shrink-0 whitespace-nowrap py-2 font-semibold bg-[#1672DC] text-white rounded-lg hover:bg-[#125BB8] transition-colors ${showLanguage ? 'px-2.5 text-xs sm:px-4 sm:text-sm' : 'px-4 text-sm'}`}
                 >
                   {translateText("Register")}
                 </button>
               </>
             )}
+
+            {showLanguage && <HomeLanguageToggle />}
 
             <button
               onClick={() => setMenuOpen(!menuOpen)}

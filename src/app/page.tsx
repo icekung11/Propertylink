@@ -1,5 +1,4 @@
 "use client";
-import HomeLanguageToggle from '@/components/HomeLanguageToggle';
 import NextImage from "next/image";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useEffect, useState } from "react"
@@ -90,7 +89,7 @@ export default function Home() {
     <div>
       {/* Hero */}
       <section
-        className="relative flex min-h-[580px] flex-col items-center sm:flex-row"
+        className="relative flex min-h-[580px] items-center"
         style={{
           backgroundImage:
             "url(https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=1600&h=900&fit=crop&auto=format)",
@@ -99,12 +98,11 @@ export default function Home() {
         }}
         aria-label={translateText("Hero section")}
       >
-        <HomeLanguageToggle />
         <div
           className="absolute inset-0 bg-gradient-to-r from-[#102B4B]/90 via-[#102B4B]/75 to-[#102B4B]/40"
           aria-hidden="true"
         />
-        <div className="relative z-10 mx-auto w-full max-w-[1280px] px-6 pb-20 pt-6 sm:pt-20 md:px-8">
+        <div className="relative z-10 mx-auto w-full max-w-[1280px] px-6 py-20 md:px-8">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 bg-white/15 backdrop-blur-sm text-white text-sm px-4 py-2 rounded-full mb-6 border border-white/20">
               <Star className="w-4 h-4 text-[#F4B740]" aria-hidden="true" />
