@@ -69,6 +69,7 @@ export default function ListingEditor({
     bathrooms: "Bathrooms",
     landAreaSqwa: "Land area (sq. wah)",
     usableAreaSqm: "Usable area (sq. m)",
+    contactPhone: "Contact phone",
     contactEmail: "Contact email",
     contactLine: "LINE ID",
   }
@@ -141,6 +142,7 @@ export default function ListingEditor({
                     value !== "" ||
                     [
                       "description",
+                      "contactPhone",
                       "contactEmail",
                       "contactLine",
                       ...LISTING_ADDRESS_FIELDS.map(([field]) => field),

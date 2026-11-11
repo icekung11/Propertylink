@@ -214,6 +214,7 @@ function SellerWorkspaceContent() {
     district: "",
     subdistrict: "",
     postalCode: "",
+    contactPhone: "",
     contactEmail: "",
     contactLine: "",
     images: [] as string[],
@@ -463,6 +464,7 @@ function SellerWorkspaceContent() {
         district: formData.district.trim() || null,
         subdistrict: formData.subdistrict.trim() || null,
         postalCode: formData.postalCode.trim() || null,
+        contactPhone: formData.contactPhone.trim() || null,
         contactEmail: contactEmail || null,
         contactLine: formData.contactLine.trim() || null,
         bedrooms: formData.bedrooms,
@@ -516,6 +518,7 @@ function SellerWorkspaceContent() {
         district: "",
         subdistrict: "",
         postalCode: "",
+        contactPhone: "",
         contactEmail: "",
         contactLine: "",
         images: [],
@@ -755,31 +758,24 @@ function SellerWorkspaceContent() {
       {createStep === 1 && (
         <div className="bg-white rounded-xl border border-[#D9E1EA] p-6 space-y-5">
           <h2 className="font-semibold text-[#10243E]">{translateText("Location")}</h2>
-          <label className="block text-sm font-medium text-[#10243E]">
-            {translateText("Country")} <span className="text-red-500">*</span>
-            <select defaultValue="Thailand"
-              className="mt-1.5 w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg bg-white focus:outline-none focus:border-[#1672DC]">
+          <div>
+            <label htmlFor="seller-country" className="block text-sm font-medium text-[#10243E] mb-1.5">
+              {translateText("Country")} <span className="text-red-500">*</span>
+            </label>
+            <select id="seller-country" defaultValue="Thailand"
+              className="w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-[#1672DC] bg-white">
               <option value="Thailand">{translateText("Thailand")}</option>
             </select>
-          </label>
-          <label className="block text-sm font-medium text-[#10243E]">
-            {translateText("Province")} <span className="text-red-500">*</span>
-            <input value={formData.province} onChange={(e) => updateForm("province", e.target.value)}
-              list="seller-province-options" autoComplete="address-level1"
-              className="mt-1.5 w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg focus:outline-none focus:border-[#1672DC]" />
-            <datalist id="seller-province-options">
-              {locationOptions.map((location) => (
-                <option key={location.id} value={formatLocation(location.name)} />
-              ))}
-            </datalist>
-          </label>
-          {LISTING_ADDRESS_FIELDS.map(([field, label, maxLength]) => (
+          </div>
+          {([["province", "Province", 200], ...LISTING_ADDRESS_FIELDS] as const).map(([field, label, maxLength]) => (
             <div key={field}>
               <label htmlFor={field} className="block text-sm font-medium text-[#10243E] mb-1.5">
-                {translateText(label)}
+                {translateText(label)}{" "}
+                {field !== "postalCode" && <span className="text-red-500">*</span>}
               </label>
               <input id={field} value={formData[field]} onChange={(e) => updateForm(field, e.target.value)}
                 maxLength={maxLength} inputMode={field === "postalCode" ? "numeric" : undefined}
+                placeholder={`Enter ${label.toLowerCase()}`}
                 className="w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-[#1672DC]" />
             </div>
           ))}
@@ -903,10 +899,10 @@ function SellerWorkspaceContent() {
       {createStep === 4 && (
         <div className="bg-white rounded-xl border border-[#D9E1EA] p-6 space-y-4">
           <h2 className="font-semibold text-[#10243E]">{translateText("Review & Publish")}</h2>
-          <fieldset className="grid gap-3 sm:grid-cols-2">
+          <fieldset className="grid gap-3 sm:grid-cols-3">
             <legend className="mb-2 text-sm font-semibold text-[#10243E]">{translateText("Contact information (optional)")}</legend>
-            <p className="text-xs text-[#66758A] sm:col-span-2">{translateText("Your email and LINE ID appear on the published listing.")}</p>
-            {LISTING_CONTACT_FIELDS.map(([field, label, type, maxLength]) => field !== "contactPhone" && (
+            <p className="text-xs text-[#66758A] sm:col-span-3">{translateText("Your email and LINE ID appear on the published listing.")}</p>
+            {LISTING_CONTACT_FIELDS.map(([field, label, type, maxLength]) => (
               <label key={field} className="block min-w-0 text-sm text-[#10243E]">
                 {translateText(label)}
                 <input type={type} value={formData[field]} maxLength={maxLength}
