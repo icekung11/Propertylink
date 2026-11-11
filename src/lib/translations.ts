@@ -558,7 +558,7 @@ Province	จังหวัด
 District	อำเภอ/เขต
 Subdistrict	ตำบล/แขวง
 Postal Code	รหัสไปรษณีย์
-Select a location	เลือกทำเล
+Enter a province from the available locations.	กรุณากรอกจังหวัดจากรายการทำเลที่มี
 Enter a five-digit postal code.	กรอกรหัสไปรษณีย์ 5 หลัก
 Invalid listing address.	ข้อมูลที่อยู่ประกาศไม่ถูกต้อง
 Contact information (optional)	ข้อมูลติดต่อ (ไม่บังคับ)

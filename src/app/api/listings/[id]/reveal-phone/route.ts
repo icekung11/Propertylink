@@ -12,9 +12,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   try {
     const phone = await withUserContext(user!.userId, async tx => {
-      const listing = await tx.listing.findFirst({where:{id,status:'APPROVED'},select:{contactPhone:true,seller:{select:{phone:true}}}});
-      if (!listing) return null;
-      const contact = listing.contactPhone || listing.seller.phone;
+      const listing = await tx.listing.findFirst({where:{id,status:'APPROVED'},select:{seller:{select:{phone:true}}}});
+      const contact = listing?.seller.phone;
       if (!contact) return null;
       await tx.phone_reveals.create({data:{buyer_id:user!.userId,listing_id:id}});
       return contact;

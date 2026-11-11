@@ -44,7 +44,7 @@ async function main() {
   check('Database category exposed as Single house',categories.categories.some(c=>c.code==='house'&&c.name==='Single house'));
   const listings=await (await fetch(base+'/api/listings?category=house&limit=100')).json();
   check('Search category names come from DB',listings.listings.length>0&&listings.listings.every(l=>l.category.code==='house'&&l.category.name==='Single house'));
-  const seeded=await p.listing.findUnique({where:{id:idFor('listing:prop-001')},include:{images:true}});
+  const seeded=await p.listing.findUnique({where:{id:idFor('listing:prop-001')},include:{images:true,seller:{select:{phone:true}}}});
   const detail=await (await fetch(base+`/api/listings/${seeded.id}`)).json();
   check('Detail has DB category name and mapped image fields',detail.listing.category.name==='Single house'&&detail.listing.images.every(i=>typeof i.image_url==='string'));
   const contactCount=await p.listing.count({where:{listingNo:{startsWith:'SEED-'},contactPhone:{not:null},contactEmail:{not:null},contactLine:{not:null}}});
@@ -54,7 +54,7 @@ async function main() {
   await api('Seller cannot bypass Buyer phone reveal','POST',`/api/listings/${seeded.id}/reveal-phone`,'seller-001',403);
   revealBefore=(await p.phone_reveals.findMany({where:{buyer_id:users['buyer-001'].id,listing_id:seeded.id},select:{id:true}})).map(r=>r.id);
   const contact=await api('Buyer reveals seeded listing phone','POST',`/api/listings/${seeded.id}/reveal-phone`,'buyer-001',200);
-  check('Revealed phone equals stored listing contact',contact.phone===seeded.contactPhone&&!!seeded.contactPhone);
+  check('Revealed phone equals seller account phone',contact.phone===seeded.seller.phone&&!!seeded.seller.phone);
   const favorites=await api('Nonempty Favorites serialization','GET','/api/buyer/favorites','buyer-001',200);
   check('Seed buyer favorites are populated',favorites.favorites.some(l=>l.id===seeded.id));
   for(const buyer of ['buyer-001','buyer-002']) {

@@ -5,6 +5,7 @@ import NextImage from "next/image";
 import { usePreferences, useFormatters } from "@/context/PreferencesContext";
 import { LISTING_ADDRESS_FIELDS } from "@/lib/listing-address";
 import { LISTING_CONTACT_FIELDS } from "@/lib/listing-contact";
+import { localizedLocation } from "@/lib/location-labels";
 
 // Form states for Create Listing
 /* Mobile sidebar overlay */ /* Desktop sidebar */ /* Main content */ /* Status guide */ /* Delete confirm modal */ /* Timeline modal */ /* OTP Verification modal */
@@ -112,6 +113,7 @@ function SellerWorkspaceContent() {
   const [locationOptions, setLocationOptions] = useState<Array<{
     id: number
     name: string
+    location_type: string
   }>>([])
 
   useEffect(() => {
@@ -208,11 +210,10 @@ function SellerWorkspaceContent() {
     parking: "1",
     usableArea: "",
     landArea: "",
-    locationId: "",
+    province: "",
     district: "",
     subdistrict: "",
     postalCode: "",
-    contactPhone: "",
     contactEmail: "",
     contactLine: "",
     images: [] as string[],
@@ -227,9 +228,13 @@ function SellerWorkspaceContent() {
   const selectedCategoryId = categoryOptions.find(
     (category) => category.name === formData.category,
   )?.id
-  const selectedLocation = locationOptions.find(
-    (location) => String(location.id) === formData.locationId,
+  const province = formData.province.trim().toLowerCase()
+  const matchingLocations = locationOptions.filter(({ name }) =>
+    [name, localizedLocation(name, "th"), localizedLocation(name, "en")]
+      .some((label) => label.toLowerCase() === province),
   )
+  const selectedLocation = matchingLocations.find(({ location_type }) => location_type === "province")
+    ?? matchingLocations[0]
 
   const submitExistingListing = async (id: string) => {
     try {
@@ -424,10 +429,14 @@ function SellerWorkspaceContent() {
     if (
       !formData.title.trim() ||
       !formData.price ||
-      !selectedCategoryId ||
-      !selectedLocation
+      !selectedCategoryId
     ) {
       showToast("Enter a title, valid price, category and location.", "error")
+      return
+    }
+    if (!selectedLocation) {
+      showToast("Enter a province from the available locations.", "error")
+      setCreateStep(1)
       return
     }
     if (formData.postalCode && !/^[0-9]{5}$/.test(formData.postalCode.trim())) {
@@ -454,7 +463,6 @@ function SellerWorkspaceContent() {
         district: formData.district.trim() || null,
         subdistrict: formData.subdistrict.trim() || null,
         postalCode: formData.postalCode.trim() || null,
-        contactPhone: formData.contactPhone.trim() || null,
         contactEmail: contactEmail || null,
         contactLine: formData.contactLine.trim() || null,
         bedrooms: formData.bedrooms,
@@ -504,11 +512,10 @@ function SellerWorkspaceContent() {
         title: "",
         description: "",
         price: "",
-        locationId: "",
+        province: "",
         district: "",
         subdistrict: "",
         postalCode: "",
-        contactPhone: "",
         contactEmail: "",
         contactLine: "",
         images: [],
@@ -749,14 +756,22 @@ function SellerWorkspaceContent() {
         <div className="bg-white rounded-xl border border-[#D9E1EA] p-6 space-y-5">
           <h2 className="font-semibold text-[#10243E]">{translateText("Location")}</h2>
           <label className="block text-sm font-medium text-[#10243E]">
-            {translateText("Location")} <span className="text-red-500">*</span>
-            <select value={formData.locationId} onChange={(e) => updateForm("locationId", e.target.value)}
+            {translateText("Country")} <span className="text-red-500">*</span>
+            <select defaultValue="Thailand"
               className="mt-1.5 w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg bg-white focus:outline-none focus:border-[#1672DC]">
-              <option value="">{translateText("Select a location")}</option>
-              {locationOptions.map((location) => (
-                <option key={location.id} value={location.id}>{formatLocation(location.name)}</option>
-              ))}
+              <option value="Thailand">{translateText("Thailand")}</option>
             </select>
+          </label>
+          <label className="block text-sm font-medium text-[#10243E]">
+            {translateText("Province")} <span className="text-red-500">*</span>
+            <input value={formData.province} onChange={(e) => updateForm("province", e.target.value)}
+              list="seller-province-options" autoComplete="address-level1"
+              className="mt-1.5 w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg focus:outline-none focus:border-[#1672DC]" />
+            <datalist id="seller-province-options">
+              {locationOptions.map((location) => (
+                <option key={location.id} value={formatLocation(location.name)} />
+              ))}
+            </datalist>
           </label>
           {LISTING_ADDRESS_FIELDS.map(([field, label, maxLength]) => (
             <div key={field}>
@@ -888,10 +903,10 @@ function SellerWorkspaceContent() {
       {createStep === 4 && (
         <div className="bg-white rounded-xl border border-[#D9E1EA] p-6 space-y-4">
           <h2 className="font-semibold text-[#10243E]">{translateText("Review & Publish")}</h2>
-          <fieldset className="grid gap-3 sm:grid-cols-3">
+          <fieldset className="grid gap-3 sm:grid-cols-2">
             <legend className="mb-2 text-sm font-semibold text-[#10243E]">{translateText("Contact information (optional)")}</legend>
-            <p className="text-xs text-[#66758A] sm:col-span-3">{translateText("Your email and LINE ID appear on the published listing.")}</p>
-            {LISTING_CONTACT_FIELDS.map(([field, label, type, maxLength]) => (
+            <p className="text-xs text-[#66758A] sm:col-span-2">{translateText("Your email and LINE ID appear on the published listing.")}</p>
+            {LISTING_CONTACT_FIELDS.map(([field, label, type, maxLength]) => field !== "contactPhone" && (
               <label key={field} className="block min-w-0 text-sm text-[#10243E]">
                 {translateText(label)}
                 <input type={type} value={formData[field]} maxLength={maxLength}
