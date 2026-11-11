@@ -6,12 +6,18 @@ import { NextRequest } from 'next/server';
 import { tryRole } from '@/lib/auth-guard';
 import { jsonSafe } from '@/lib/json-safe';
 import { readPagination } from '@/lib/pagination';
+import { parseListingAddress } from '@/lib/listing-address';
+import { parseListingContact } from '@/lib/listing-contact';
 
 export async function POST(request: NextRequest) {
   try {
     const [user, authError] = await tryRole(request, ['seller']);
     if (authError) return authError;
     const body = await request.json();
+    const address = parseListingAddress(body);
+    if (!address) return NextResponse.json({ error: 'Invalid listing address.' }, { status: 400 });
+    const contact = parseListingContact(body);
+    if (!contact) return NextResponse.json({ error: 'Invalid listing contact information.' }, { status: 400 });
     const {
       categoryId, locationId, title, description, price,
       bedrooms, bathrooms, landAreaSqwa, usableAreaSqm
@@ -53,6 +59,8 @@ export async function POST(request: NextRequest) {
           sellerId: user!.userId,
           categoryId: BigInt(categoryId),
           location_id: locId,
+          ...address,
+          ...contact,
           title,
           slug,
           description: description || '',

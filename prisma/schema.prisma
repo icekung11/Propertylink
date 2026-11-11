@@ -73,6 +73,9 @@ model Listing {
   sellerId               String                   @map("seller_id") @db.Uuid
   categoryId             BigInt                   @map("category_id")
   location_id            BigInt
+  district               String?                  @db.VarChar(200)
+  subdistrict            String?                  @db.VarChar(200)
+  postalCode             String?                  @map("postal_code") @db.VarChar(5)
   title                  String                   @db.VarChar(255)
   slug                   String                   @unique(map: "uq_listings_slug") @db.VarChar(255)
   description            String?

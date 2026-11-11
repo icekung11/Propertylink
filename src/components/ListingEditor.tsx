@@ -4,6 +4,7 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { useEffect, useState } from "react"
 import { useApp } from "@/context/AppContext"
 import { uploadListingImages } from "@/lib/upload-listing-images"
+import { LISTING_ADDRESS_FIELDS } from "@/lib/listing-address"
 
 export default function ListingEditor({
   id,
@@ -70,7 +71,7 @@ export default function ListingEditor({
     usableAreaSqm: "Usable area (sq. m)",
     contactPhone: "Contact phone",
     contactEmail: "Contact email",
-    contactLine: "LINE",
+    contactLine: "LINE ID",
   }
   const changePhotos = async (imageId: string, remove: boolean) => {
     if (!listing || busy) return
@@ -144,6 +145,7 @@ export default function ListingEditor({
                       "contactPhone",
                       "contactEmail",
                       "contactLine",
+                      ...LISTING_ADDRESS_FIELDS.map(([field]) => field),
                     ].includes(key),
                 ),
               )
@@ -249,6 +251,15 @@ export default function ListingEditor({
                   ))}
               </select>
             </label>
+            {LISTING_ADDRESS_FIELDS.map(([field, label, maxLength]) => (
+              <label key={field} className="block text-sm">
+                {translateText(label)}
+                <input name={field} defaultValue={listing[field] ?? ""} maxLength={maxLength}
+                  inputMode={field === "postalCode" ? "numeric" : undefined}
+                  pattern={field === "postalCode" ? "[0-9]{5}" : undefined}
+                  className="w-full block border rounded-lg p-2" />
+              </label>
+            ))}
             <p className="text-sm">{translateText("Photos:")} {listing.images.length}/15</p>
             <div className="grid grid-cols-3 gap-2">
               {listing.images.map((image: any, index: number) => (

@@ -4,6 +4,8 @@ import { withUserContext } from "@/lib/db-session"
 import { handleDatabaseError } from "@/lib/db-errors"
 import { jsonSafe } from "@/lib/json-safe"
 import { removeStoredImage } from "@/lib/image-storage"
+import { parseListingAddress } from "@/lib/listing-address"
+import { parseListingContact } from "@/lib/listing-contact"
 
 export async function GET(
   request: NextRequest,
@@ -77,14 +79,15 @@ export async function PUT(
   const { id } = await params
   try {
     const b = await request.json()
+    const address = parseListingAddress(b)
+    if (!address) return NextResponse.json({ error: "Invalid listing address." }, { status: 400 })
+    const contact = parseListingContact(b)
+    if (!contact) return NextResponse.json({ error: "Invalid listing contact information." }, { status: 400 })
     if (!/^[a-f0-9-]{36}$/i.test(id))
       return NextResponse.json({ error: "Invalid listing ID" }, { status: 400 })
     for (const [key, max] of [
       ["title", 255],
       ["description", 20000],
-      ["contactPhone", 30],
-      ["contactEmail", 254],
-      ["contactLine", 100],
     ] as const) {
       if (
         b[key] !== undefined &&
@@ -126,16 +129,13 @@ export async function PUT(
       if (!item) return null
       if (!["DRAFT", "REVISION_REQUIRED"].includes(item.status))
         throw new Error("LISTING_LOCKED")
-      const data: any = {}
+      const data: any = { ...address, ...contact }
       for (const key of [
         "title",
         "description",
         "price",
         "bedrooms",
         "bathrooms",
-        "contactPhone",
-        "contactEmail",
-        "contactLine",
       ])
         if (b[key] !== undefined) data[key] = b[key]
       if (b.categoryId !== undefined) data.categoryId = BigInt(b.categoryId)

@@ -6,6 +6,8 @@ import { handleDatabaseError } from "@/lib/db-errors"
 import { withUserContext } from "@/lib/db-session"
 import { tryRole } from "@/lib/auth-guard"
 import { publicListing } from "@/lib/public-listing"
+import { parseListingAddress } from "@/lib/listing-address"
+import { parseListingContact } from "@/lib/listing-contact"
 
 function parseBigIntId(value: unknown): bigint | null {
   const input =
@@ -38,6 +40,10 @@ export async function POST(request: NextRequest) {
     const price = Number(body.price)
     const categoryId = parseBigIntId(body.categoryId ?? body.category_id)
     const locationId = parseBigIntId(body.locationId ?? body.location_id)
+    const address = parseListingAddress(body)
+    if (!address) return NextResponse.json({ error: "Invalid listing address." }, { status: 400 })
+    const contact = parseListingContact(body)
+    if (!contact) return NextResponse.json({ error: "Invalid listing contact information." }, { status: 400 })
     if (!title || title.length > 255 || description.length > 20000) {
       return NextResponse.json(
         {
@@ -116,6 +122,8 @@ export async function POST(request: NextRequest) {
           sellerId: user!.userId,
           categoryId,
           location_id: locationId,
+          ...address,
+          ...contact,
           title,
           slug,
           description: description || null,

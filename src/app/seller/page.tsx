@@ -3,6 +3,8 @@ import { fetchCollection } from '@/lib/fetch-collection';
 import { uploadListingImages } from "@/lib/upload-listing-images"
 import NextImage from "next/image";
 import { usePreferences, useFormatters } from "@/context/PreferencesContext";
+import { LISTING_ADDRESS_FIELDS } from "@/lib/listing-address";
+import { LISTING_CONTACT_FIELDS } from "@/lib/listing-contact";
 
 // Form states for Create Listing
 /* Mobile sidebar overlay */ /* Desktop sidebar */ /* Main content */ /* Status guide */ /* Delete confirm modal */ /* Timeline modal */ /* OTP Verification modal */
@@ -66,7 +68,7 @@ const STEPPER_STEPS = ["Basic Info", "Location", "Photos", "Features", "Review"]
 
 function SellerWorkspaceContent() {
   const { translateText } = usePreferences();
-  const { formatDate, formatPrice } = useFormatters();
+  const { formatDate, formatPrice, formatLocation } = useFormatters();
 
   const { user, logout, showToast, inquiries, updateProfileName } = useApp()
   const router = useRouter()
@@ -206,11 +208,13 @@ function SellerWorkspaceContent() {
     parking: "1",
     usableArea: "",
     landArea: "",
-    country: "Thailand",
-    province: "Bangkok",
-    district: "Bang Na",
-    subdistrict: "Bang Na",
-    postalCode: "10260",
+    locationId: "",
+    district: "",
+    subdistrict: "",
+    postalCode: "",
+    contactPhone: "",
+    contactEmail: "",
+    contactLine: "",
     images: [] as string[],
   })
 
@@ -223,10 +227,9 @@ function SellerWorkspaceContent() {
   const selectedCategoryId = categoryOptions.find(
     (category) => category.name === formData.category,
   )?.id
-  const selectedLocationId = locationOptions.find(
-    (location) =>
-      location.name.toLowerCase() === formData.province.toLowerCase(),
-  )?.id
+  const selectedLocation = locationOptions.find(
+    (location) => String(location.id) === formData.locationId,
+  )
 
   const submitExistingListing = async (id: string) => {
     try {
@@ -422,9 +425,18 @@ function SellerWorkspaceContent() {
       !formData.title.trim() ||
       !formData.price ||
       !selectedCategoryId ||
-      !selectedLocationId
+      !selectedLocation
     ) {
       showToast("Enter a title, valid price, category and location.", "error")
+      return
+    }
+    if (formData.postalCode && !/^[0-9]{5}$/.test(formData.postalCode.trim())) {
+      showToast("Enter a five-digit postal code.", "error")
+      return
+    }
+    const contactEmail = formData.contactEmail.trim()
+    if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+      showToast("Enter a valid email address.", "error")
       return
     }
     if (submit && photoFiles.length + attachedPhotos < 3) {
@@ -438,7 +450,13 @@ function SellerWorkspaceContent() {
         description: formData.description,
         price: formData.price,
         categoryId: selectedCategoryId,
-        locationId: selectedLocationId,
+        locationId: selectedLocation.id,
+        district: formData.district.trim() || null,
+        subdistrict: formData.subdistrict.trim() || null,
+        postalCode: formData.postalCode.trim() || null,
+        contactPhone: formData.contactPhone.trim() || null,
+        contactEmail: contactEmail || null,
+        contactLine: formData.contactLine.trim() || null,
         bedrooms: formData.bedrooms,
         bathrooms: formData.bathrooms,
         landAreaSqwa: formData.landArea,
@@ -453,7 +471,7 @@ function SellerWorkspaceContent() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
             Object.fromEntries(
-              Object.entries(body).filter(([, v]) => v !== ""),
+              Object.entries(body).filter(([, value]) => value !== ""),
             ),
           ),
         },
@@ -486,6 +504,13 @@ function SellerWorkspaceContent() {
         title: "",
         description: "",
         price: "",
+        locationId: "",
+        district: "",
+        subdistrict: "",
+        postalCode: "",
+        contactPhone: "",
+        contactEmail: "",
+        contactLine: "",
         images: [],
       }))
     } catch (error) {
@@ -723,30 +748,24 @@ function SellerWorkspaceContent() {
       {createStep === 1 && (
         <div className="bg-white rounded-xl border border-[#D9E1EA] p-6 space-y-5">
           <h2 className="font-semibold text-[#10243E]">{translateText("Location")}</h2>
-          {([
-            "Country",
-            "Province",
-            "District",
-            "Subdistrict",
-            "Postal Code",
-          ] as const).map((field) => (
+          <label className="block text-sm font-medium text-[#10243E]">
+            {translateText("Location")} <span className="text-red-500">*</span>
+            <select value={formData.locationId} onChange={(e) => updateForm("locationId", e.target.value)}
+              className="mt-1.5 w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg bg-white focus:outline-none focus:border-[#1672DC]">
+              <option value="">{translateText("Select a location")}</option>
+              {locationOptions.map((location) => (
+                <option key={location.id} value={location.id}>{formatLocation(location.name)}</option>
+              ))}
+            </select>
+          </label>
+          {LISTING_ADDRESS_FIELDS.map(([field, label, maxLength]) => (
             <div key={field}>
-              <label className="block text-sm font-medium text-[#10243E] mb-1.5">
-                {translateText(field)}{" "}
-                {field !== "Postal Code" ? (
-                  <span className="text-red-500">*</span>
-                ) : null}
+              <label htmlFor={field} className="block text-sm font-medium text-[#10243E] mb-1.5">
+                {translateText(label)}
               </label>
-              {field === "Country" ? (
-                <select className="w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-[#1672DC] bg-white">
-                  <option value="Thailand">{translateText("Thailand")}</option>
-                </select>
-              ) : (
-                <input
-                  className="w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-[#1672DC]"
-                  placeholder={`Enter ${field.toLowerCase()}`}
-                />
-              )}
+              <input id={field} value={formData[field]} onChange={(e) => updateForm(field, e.target.value)}
+                maxLength={maxLength} inputMode={field === "postalCode" ? "numeric" : undefined}
+                className="w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-[#1672DC]" />
             </div>
           ))}
           <div className="bg-slate-100 rounded-lg h-40 flex items-center justify-center text-[#66758A] text-sm">
@@ -869,6 +888,18 @@ function SellerWorkspaceContent() {
       {createStep === 4 && (
         <div className="bg-white rounded-xl border border-[#D9E1EA] p-6 space-y-4">
           <h2 className="font-semibold text-[#10243E]">{translateText("Review & Publish")}</h2>
+          <fieldset className="grid gap-3 sm:grid-cols-3">
+            <legend className="mb-2 text-sm font-semibold text-[#10243E]">{translateText("Contact information (optional)")}</legend>
+            <p className="text-xs text-[#66758A] sm:col-span-3">{translateText("Your email and LINE ID appear on the published listing.")}</p>
+            {LISTING_CONTACT_FIELDS.map(([field, label, type, maxLength]) => (
+              <label key={field} className="block min-w-0 text-sm text-[#10243E]">
+                {translateText(label)}
+                <input type={type} value={formData[field]} maxLength={maxLength}
+                  onChange={(event) => updateForm(field, event.target.value)}
+                  className="mt-1.5 w-full rounded-lg border border-[#D9E1EA] px-3.5 py-2.5 focus:outline-none focus:border-[#1672DC]" />
+              </label>
+            ))}
+          </fieldset>
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-start gap-3 text-sm text-amber-800">
             <AlertCircle
               className="w-4 h-4 mt-0.5 shrink-0 text-amber-500"
@@ -878,6 +909,12 @@ function SellerWorkspaceContent() {
               {translateText("Review your listing before submitting. All required fields must be complete. Your listing reference will be assigned automatically upon submission.")}</div>
           </div>
           <div className="bg-slate-50 rounded-lg p-4 space-y-2">
+            {selectedLocation && (
+              <div className="flex justify-between gap-3 text-sm">
+                <span className="text-[#66758A]">{translateText("Location")}</span>
+                <span className="text-right text-[#10243E]">{formatLocation([selectedLocation.name, formData.district.trim(), formData.subdistrict.trim()].filter(Boolean).join(", "))} {formData.postalCode}</span>
+              </div>
+            )}
             <div className="flex justify-between text-sm">
               <span className="text-[#66758A]">{translateText("Reference")}</span>
               <span className="font-mono text-[#10243E]">
@@ -1224,6 +1261,11 @@ function SellerWorkspaceContent() {
                                   <div className="text-xs text-[#66758A]">
                                     {p.category}
                                   </div>
+                                  {(p.location.displayAddress || p.location.postalCode) && (
+                                    <div className="max-w-[180px] break-words text-xs text-[#66758A]">
+                                      {[formatLocation(p.location.displayAddress), p.location.postalCode].filter(Boolean).join(" ")}
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             </td>

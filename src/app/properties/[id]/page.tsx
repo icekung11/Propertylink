@@ -283,10 +283,11 @@ export default function PropertyDetail() {
                 ['Category', translateText(property.category)],
                 ['Province', formatLocation(property.location.province)],
                 ['District', formatLocation(property.location.district)],
+                ['Subdistrict', formatLocation(property.location.subdistrict)],
                 ['Postal Code', property.location.postalCode],
                 property.publishedAt ? ['Published', formatDate(property.publishedAt)] : null,
                 property.approvedBy ? ['Reviewed by', property.approvedBy] : null,
-              ].filter((x): x is [string, string] => x !== null).map(([label, value]) => (
+              ].filter((x): x is [string, string] => x !== null && Boolean(x[1])).map(([label, value]) => (
                 <div key={label as string} className="flex flex-col">
                   <dt className="text-xs text-[#66758A] font-medium">{translateText(label as string)}</dt>
                   <dd className="text-sm text-[#10243E] font-medium mt-0.5">{value as string}</dd>
@@ -298,11 +299,11 @@ export default function PropertyDetail() {
           {/* Search the displayed address; listings do not provide verified coordinates. */}
           <div className="bg-white rounded-xl border border-[#D9E1EA] p-5 md:p-6">
             <h2 className="font-semibold text-[#10243E] text-base mb-4">{translateText("Location")}</h2>
-            <div className="bg-[#F5F8FC] rounded-lg h-48 flex flex-col items-center justify-center text-[#66758A] text-sm gap-2 border border-[#D9E1EA]">
+            <div className="bg-[#F5F8FC] rounded-lg min-h-48 px-4 py-5 text-center flex flex-col items-center justify-center text-[#66758A] text-sm gap-2 border border-[#D9E1EA]">
               <MapPin className="w-6 h-6 text-[#1672DC]" aria-hidden="true" />
               <span className="font-medium text-[#10243E]">{formatLocation(property.location.displayAddress)}</span>
-              <span className="text-xs text-[#66758A]">{[formatLocation(property.location.district), formatLocation(property.location.province)].filter(Boolean).join(', ')} {property.location.postalCode}</span>
-              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([property.location.displayAddress, property.location.district, property.location.province, property.location.postalCode].filter(Boolean).join(' '))}`} target="_blank" rel="noopener noreferrer" className="text-[#1672DC] underline">{translateText('Search address on map')}</a>
+              {property.location.postalCode && <span className="text-xs text-[#66758A]">{property.location.postalCode}</span>}
+              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([property.location.displayAddress, property.location.postalCode].filter(Boolean).join(' '))}`} target="_blank" rel="noopener noreferrer" className="text-[#1672DC] underline">{translateText('Search address on map')}</a>
             </div>
           </div>
         </div>
