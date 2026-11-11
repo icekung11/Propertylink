@@ -237,7 +237,7 @@ export default function Header() {
                 </button>
                 <button
                   onClick={() => setShowLoginModal(true)}
-                  className={`shrink-0 whitespace-nowrap py-2 font-semibold bg-[#1672DC] text-white rounded-lg hover:bg-[#125BB8] transition-colors ${showLanguage ? 'px-2.5 text-xs sm:px-4 sm:text-sm' : 'px-4 text-sm'}`}
+                  className="shrink-0 whitespace-nowrap px-2.5 py-2 text-xs sm:px-4 sm:text-sm font-semibold bg-[#1672DC] text-white rounded-lg hover:bg-[#125BB8] transition-colors"
                 >
                   {translateText("Register")}
                 </button>
