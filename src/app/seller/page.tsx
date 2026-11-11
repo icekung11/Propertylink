@@ -69,9 +69,9 @@ const STEPPER_STEPS = ["Basic Info", "Location", "Photos", "Features", "Review"]
 
 function SellerWorkspaceContent() {
   const { translateText } = usePreferences();
-  const { formatDate, formatPrice, formatLocation } = useFormatters();
+  const { formatDate, formatPrice, formatLocation, formatNumber } = useFormatters();
 
-  const { user, logout, showToast, inquiries, updateProfileName } = useApp()
+  const { user, logout, showToast, inquiries, inquiriesState, updateProfileName } = useApp()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [tab, setTab] = useState<Tab>(() => {
@@ -103,7 +103,7 @@ function SellerWorkspaceContent() {
   const [createdListingId, setCreatedListingId] = useState<string | null>(null)
   const [profile, setProfile] = useState({ firstName: "", lastName: "" })
   const [myListings, setMyListings] = useState<Property[]>([])
-  const [listingsLoading, setListingsLoading] = useState(false)
+  const [listingsLoading, setListingsLoading] = useState(true)
   const [listingsError, setListingsError] = useState(false)
   const [listingsRefreshKey, setListingsRefreshKey] = useState(0)
   const [categoryOptions, setCategoryOptions] = useState<Array<{
@@ -148,31 +148,39 @@ function SellerWorkspaceContent() {
 
   useEffect(() => {
     if (!user) return
-    let cancelled = false
     const controller = new AbortController();
+    let pending = false
     setListingsLoading(true)
     setListingsError(false)
-    fetchCollection('/api/seller/listings', 'listings', controller.signal).then(rows => ({ listings: rows }))
-      .then((data) => {
-        if (!cancelled)
-          setMyListings(
-            (
-              data.listings ??
-              []
-            ).map(adaptListing),
-          )
-      })
-      .catch(() => {
-        if (!cancelled) setListingsError(true)
-      })
-      .finally(() => {
-        if (!cancelled) setListingsLoading(false)
-      })
-    return () => {
-      cancelled = true
-      controller.abort()
+    const loadListings = async () => {
+      if (pending || controller.signal.aborted) return
+      pending = true
+      try {
+        const rows = await fetchCollection('/api/seller/listings', 'listings', controller.signal)
+        if (!controller.signal.aborted) {
+          setMyListings(rows.map(adaptListing))
+          setListingsError(false)
+        }
+      } catch {
+        if (!controller.signal.aborted) setListingsError(true)
+      } finally {
+        pending = false
+        if (!controller.signal.aborted) setListingsLoading(false)
+      }
     }
-  }, [user, listingsRefreshKey])
+    void loadListings()
+    const refreshVisibleListings = () => {
+      if (document.visibilityState === "visible") void loadListings()
+    }
+    const showListings = tab === "dashboard" || tab === "listings"
+    const timer = showListings ? window.setInterval(refreshVisibleListings, 30_000) : undefined
+    if (showListings) document.addEventListener("visibilitychange", refreshVisibleListings)
+    return () => {
+      controller.abort()
+      if (timer !== undefined) window.clearInterval(timer)
+      document.removeEventListener("visibilitychange", refreshVisibleListings)
+    }
+  }, [user, listingsRefreshKey, tab])
 
   useEffect(() => {
     Promise.all([
@@ -319,13 +327,14 @@ function SellerWorkspaceContent() {
     {
       label: "Inquiries",
       count: myInquiries.length,
+      state: inquiriesState,
       icon: MessageSquare,
       color: "text-blue-500",
       bg: "bg-blue-50",
     },
     {
       label: "Total Views",
-      count: "Not tracked",
+      count: myListings.reduce((sum, listing) => sum + (listing.views ?? 0), 0),
       icon: TrendingUp,
       color: "text-purple-500",
       bg: "bg-purple-50",
@@ -1029,18 +1038,18 @@ function SellerWorkspaceContent() {
           {tab === "dashboard" && (
             <div className="space-y-6">
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-                {DASH_CARDS.map(({ label, count, icon: Icon, color, bg }) => (
+                {DASH_CARDS.map(({ label, count, state = listingsLoading ? "loading" : listingsError ? "error" : "ready", icon: Icon, color, bg }) => (
                   <div
                     key={label}
-                    className="bg-white rounded-xl border border-[#D9E1EA] p-4 text-center cursor-pointer hover:border-[#1672DC] transition-colors"
+                    className="bg-white rounded-xl border border-[#D9E1EA] p-4 text-center"
                   >
                     <div
                       className={`w-10 h-10 rounded-xl ${bg} flex items-center justify-center mx-auto mb-2`}
                     >
                       <Icon className={`w-5 h-5 ${color}`} aria-hidden="true" />
                     </div>
-                    <div className="text-2xl font-bold text-[#10243E]">
-                      {count}
+                    <div className={state === "ready" ? "text-2xl font-bold text-[#10243E]" : "text-sm font-medium text-[#66758A]"} aria-live="polite">
+                      {state === "loading" ? translateText("Loading…") : state === "error" ? translateText("Unable to load data.") : formatNumber(count)}
                     </div>
                     <div className="text-xs text-[#66758A] mt-0.5">{translateText(label)}</div>
                   </div>
@@ -1120,7 +1129,11 @@ function SellerWorkspaceContent() {
                         {translateText("View all")}</button>
                     )}
                   </div>
-                  {myInquiries.length === 0 ? (
+                  {inquiriesState !== "ready" ? (
+                    <div className="text-center py-8 text-[#66758A] text-sm" role="status">
+                      {translateText(inquiriesState === "loading" ? "Loading inquiries…" : "Unable to load inquiries.")}
+                    </div>
+                  ) : myInquiries.length === 0 ? (
                     <div className="text-center py-8 text-[#66758A] text-sm">
                       {translateText("No buyer inquiries yet.")}
                     </div>
@@ -1308,7 +1321,14 @@ function SellerWorkspaceContent() {
           )}
 
           {tab === "inquiries" && (
-            <InquiryList inquiries={myInquiries} role="seller" />
+            <>
+              {inquiriesState !== "ready" && (
+                <p role="status" className="mb-3 text-sm text-[#66758A]">
+                  {translateText(inquiriesState === "loading" ? "Loading inquiries…" : "Unable to load inquiries.")}
+                </p>
+              )}
+              {(inquiriesState === "ready" || myInquiries.length > 0) && <InquiryList inquiries={myInquiries} role="seller" />}
+            </>
           )}
 
           {tab === "create" && renderCreateStepper()}

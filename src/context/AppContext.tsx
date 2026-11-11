@@ -9,6 +9,7 @@ import {
   useRef,
   type ReactNode,
 } from "react"
+import { usePathname } from "next/navigation"
 import { fetchCollection } from '@/lib/fetch-collection'
 import { PreferencesProvider } from './PreferencesContext'
 import type {
@@ -49,6 +50,7 @@ interface AppContextValue {
   toasts: Toast[]
   showToast: (message: string, type?: Toast["type"]) => void
   inquiries: Inquiry[]
+  inquiriesState: "loading" | "ready" | "error"
   addInquiry: (property: Property, message: string) => Promise<boolean>
   updateInquiryStatus: (id: string, status: InquiryStatus) => Promise<boolean>
   replyToInquiry: (id: string, reply: string) => Promise<boolean>
@@ -73,6 +75,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     null,
   )
   const [inquiries, setInquiries] = useState<Inquiry[]>([])
+  const [inquiriesState, setInquiriesState] = useState<AppContextValue["inquiriesState"]>("loading")
+  const inquiryRevision = useRef(0)
+  const sellerWorkspace = usePathname() === "/seller" && !!user?.roles.includes("SELLER")
   const sessionGeneration = useRef(0)
   const favoriteRequests = useRef(new Set<string>())
   const notificationRequest = useRef<AbortController | null>(null)
@@ -172,8 +177,60 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     setFavorites([])
     setInquiries([])
+    setInquiriesState("loading")
     if (!user) return
     const restoredUser = user
+    const hasInquiries = restoredUser.roles.some((role) => role === "BUYER" || role === "SELLER")
+    const generation = sessionGeneration.current
+    const isCurrent = () => !cancelled && sessionGeneration.current === generation && currentUserId.current === restoredUser.id
+    let inquiriesPending = false
+    const loadInquiries = async () => {
+      if (inquiriesPending || !isCurrent()) return
+      inquiriesPending = true
+      const revision = inquiryRevision.current
+      try {
+        const items = await fetchCollection("/api/inquiries", "inquiries", controller.signal)
+        const rows: Inquiry[] = items.map((item: any) => ({
+          id: item.id,
+          propertyId: item.listingId,
+          propertyTitle: item.listings?.title || "Property inquiry",
+          propertyImage: item.listings?.images?.[0]?.image_url || "",
+          buyerId: item.buyerId,
+          buyerName:
+            `${item.buyer?.firstName || ""} ${item.buyer?.lastName || ""}`.trim(),
+          buyerEmail: "",
+          buyerPhone: "",
+          sellerId: item.sellerId,
+          sellerName:
+            `${item.users_inquiries_seller_idTousers?.firstName || ""} ${item.users_inquiries_seller_idTousers?.lastName || ""}`.trim(),
+          message: item.message,
+          status:
+            item.status === "PENDING"
+              ? "NEW"
+              : item.status === "REPLIED"
+                ? "CONTACTED"
+                : item.status,
+          createdAt: item.createdAt,
+          reply:
+            item.inquiry_messages?.[0]?.sender_id === item.sellerId
+              ? item.inquiry_messages[0].message
+              : undefined,
+          repliedAt:
+            item.inquiry_messages?.[0]?.sender_id === item.sellerId
+              ? item.inquiry_messages[0].created_at
+              : undefined,
+        }))
+        if (isCurrent()) {
+          if (revision === inquiryRevision.current) setInquiries(rows)
+          setInquiriesState("ready")
+        }
+      } catch (error) {
+        if (isCurrent()) setInquiriesState("error")
+        throw error
+      } finally {
+        inquiriesPending = false
+      }
+    }
     const loadCollections = async () => {
       const requests: Promise<void>[] = []
       if (restoredUser.roles.includes("BUYER")) {
@@ -188,48 +245,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }),
         )
       }
-      if (
-        restoredUser.roles.includes("BUYER") ||
-        restoredUser.roles.includes("SELLER")
-      ) {
-        requests.push(
-          fetchCollection("/api/inquiries", "inquiries", controller.signal).then(async (items) => {
-            if (cancelled) return
-
-            const rows: Inquiry[] = items.map((item: any) => ({
-              id: item.id,
-              propertyId: item.listingId,
-              propertyTitle: item.listings?.title || "Property inquiry",
-              propertyImage: item.listings?.images?.[0]?.image_url || "",
-              buyerId: item.buyerId,
-              buyerName:
-                `${item.buyer?.firstName || ""} ${item.buyer?.lastName || ""}`.trim(),
-              buyerEmail: "",
-              buyerPhone: "",
-              sellerId: item.sellerId,
-              sellerName:
-                `${item.users_inquiries_seller_idTousers?.firstName || ""} ${item.users_inquiries_seller_idTousers?.lastName || ""}`.trim(),
-              message: item.message,
-              status:
-                item.status === "PENDING"
-                  ? "NEW"
-                  : item.status === "REPLIED"
-                    ? "CONTACTED"
-                    : item.status,
-              createdAt: item.createdAt,
-              reply:
-                item.inquiry_messages?.[0]?.sender_id === item.sellerId
-                  ? item.inquiry_messages[0].message
-                  : undefined,
-              repliedAt:
-                item.inquiry_messages?.[0]?.sender_id === item.sellerId
-                  ? item.inquiry_messages[0].created_at
-                  : undefined,
-            }))
-            if (!cancelled) setInquiries(rows)
-          }),
-        )
-      }
+      if (hasInquiries) requests.push(loadInquiries())
       const results = await Promise.allSettled(requests)
       if (
         !cancelled &&
@@ -255,11 +271,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }
     void loadCollections()
+    const refreshVisibleInquiries = () => {
+      if (document.visibilityState === "visible") void loadInquiries().catch(() => {})
+    }
+    const timer = sellerWorkspace ? window.setInterval(refreshVisibleInquiries, 30_000) : undefined
+    if (sellerWorkspace) document.addEventListener("visibilitychange", refreshVisibleInquiries)
     return () => {
       cancelled = true
       controller.abort()
+      if (timer !== undefined) window.clearInterval(timer)
+      document.removeEventListener("visibilitychange", refreshVisibleInquiries)
     }
-  }, [user])
+  }, [user, sellerWorkspace])
 
   const login = useCallback((u: User) => {
     sessionGeneration.current += 1
@@ -433,6 +456,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           status: "NEW",
           createdAt: data.inquiry.createdAt,
         }
+        inquiryRevision.current += 1
         setInquiries((prev) => [inq, ...prev])
         return true
       } catch (error) {
@@ -458,6 +482,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           },
         )
         if (!response.ok) throw new Error("Unable to update inquiry status.")
+        inquiryRevision.current += 1
         setInquiries((prev) =>
           prev.map((inquiry) =>
             inquiry.id === id ? { ...inquiry, status } : inquiry,
@@ -490,6 +515,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         )
         if (!response.ok) throw new Error("Unable to send reply.")
         const data = await response.json()
+        inquiryRevision.current += 1
         setInquiries((prev) =>
           prev.map((inquiry) =>
             inquiry.id === id
@@ -538,6 +564,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         toasts,
         showToast: showToastFn,
         inquiries,
+        inquiriesState,
         addInquiry,
         updateInquiryStatus,
         replyToInquiry,
