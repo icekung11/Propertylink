@@ -40,7 +40,7 @@ export default function Header() {
   const displayUnreadCount = preferences.showUnreadBadge ? unreadCount : 0;
   const router = useRouter();
   const pathname = usePathname();
-  const showLanguage = pathname === '/';
+  const showLanguage = pathname === '/' || pathname === '/properties' || pathname.startsWith('/properties/');
   const [menuOpen, setMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
