@@ -30,6 +30,8 @@ import {
   ArrowLeft,
   Mail,
   Lock,
+  Eye,
+  EyeOff,
   User,
   Phone,
   Home,
@@ -96,10 +98,15 @@ export default function LoginModal({ onClose }: LoginModalProps) {
 
   const { login, showToast } = useApp()
   const router = useRouter()
-  const [tab, setTab] = useState<Tab>("login")
+  const [tab, setActiveTab] = useState<Tab>("login")
+  const setTab = (nextTab: Tab) => {
+    setShowPassword(false)
+    setActiveTab(nextTab)
+  }
   const [loading, setLoading] = useState(false)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [loginError, setLoginError] = useState("")
   const [reg, setReg] = useState<RegFields>({
     firstName: "",
@@ -695,12 +702,22 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                         />
                         <input
                           id="login-password"
-                          type="password"
+                          type={showPassword ? "text" : "password"}
+                          autoComplete="current-password"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          className={`${inputCls()} pl-10`}
+                          className={`${inputCls()} pl-10 pr-12`}
                           placeholder="••••••••"
                         />
+                        <button
+                          type="button"
+                          aria-controls="login-password"
+                          aria-label={translateText(showPassword ? "Hide password" : "Show password")}
+                          onClick={() => setShowPassword((visible) => !visible)}
+                          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-slate-500 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600"
+                        >
+                          {showPassword ? <Eye size={18} aria-hidden="true" /> : <EyeOff size={18} aria-hidden="true" />}
+                        </button>
                       </div>
                     </div>
 

@@ -125,6 +125,8 @@ Email address	อีเมล
 Phone Number	หมายเลขโทรศัพท์
 Password	รหัสผ่าน
 Confirm Password	ยืนยันรหัสผ่าน
+Show password	แสดงรหัสผ่าน
+Hide password	ซ่อนรหัสผ่าน
 Forgot password?	ลืมรหัสผ่าน?
 I agree to the	ฉันยอมรับ
 and	และ
