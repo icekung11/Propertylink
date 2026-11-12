@@ -6,7 +6,7 @@ import type { Language } from '@/lib/preferences';
 function Flag({ language }: { language: Language }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 60 30" preserveAspectRatio="none"
-      className="h-3 w-4 shrink-0 overflow-hidden rounded-[2px]">
+      className="h-3.5 w-5 shrink-0 overflow-hidden rounded-[3px]">
       {language === 'th' ? (
         <>
           <path fill="#a51931" d="M0 0h60v30H0z" />
@@ -51,7 +51,7 @@ export default function HomeLanguageToggle() {
         aria-label={current === 'th' ? 'เปลี่ยนเป็นภาษาอังกฤษ' : 'Switch to Thai'}
         onClick={switchLanguage}
         className="group/language flex h-11 min-w-11 items-center justify-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1672DC] disabled:opacity-50">
-        <span className="flex h-8 items-center gap-1 rounded-md border border-[#D9E1EA] px-1.5 text-[11px] font-medium text-[#526A83] transition-colors group-hover/language:bg-slate-50">
+        <span className="flex h-8 items-center gap-1.5 rounded-md border border-[#CBD9E8] bg-linear-to-b from-white to-[#EDF4FC] px-2 text-xs font-semibold text-[#334E68] shadow-sm transition-colors group-hover/language:border-[#7DADE3]">
           <Flag language={current} />
           <span>{current.toUpperCase()}</span>
         </span>
