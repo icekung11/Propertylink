@@ -6,7 +6,7 @@ import type { Language } from '@/lib/preferences';
 function Flag({ language }: { language: Language }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 60 30" preserveAspectRatio="none"
-      className="h-3.5 w-5 shrink-0 overflow-hidden rounded-[3px]">
+      className="h-3 w-4 shrink-0 overflow-hidden rounded-[2px]">
       {language === 'th' ? (
         <>
           <path fill="#a51931" d="M0 0h60v30H0z" />
@@ -50,9 +50,11 @@ export default function HomeLanguageToggle() {
       <button type="button" disabled={loading || saving}
         aria-label={current === 'th' ? 'เปลี่ยนเป็นภาษาอังกฤษ' : 'Switch to Thai'}
         onClick={switchLanguage}
-        className="flex h-11 items-center gap-1.5 rounded-lg border border-[#CBD9E8] bg-[#F3F7FC] px-2 text-xs font-bold text-[#10243E] transition-colors hover:border-[#7DADE3] hover:bg-[#EAF3FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1672DC] disabled:opacity-50">
-        <Flag language={current} />
-        <span>{current.toUpperCase()}</span>
+        className="group/language flex h-11 min-w-11 items-center justify-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1672DC] disabled:opacity-50">
+        <span className="flex h-8 items-center gap-1 rounded-md border border-[#D9E1EA] px-1.5 text-[11px] font-medium text-[#526A83] transition-colors group-hover/language:bg-slate-50">
+          <Flag language={current} />
+          <span>{current.toUpperCase()}</span>
+        </span>
       </button>
       {hasError && (
         <p role="alert" className="absolute right-0 top-full z-20 mt-2 w-40 rounded-lg border border-red-200 bg-white px-2.5 py-2 text-xs text-red-700">
