@@ -260,7 +260,7 @@ function OwnerDashboard() {
             <div className="text-sm text-red-600" role="alert">
               {translateText("Unable to load owner workspace data. Retry when the API is available.")}</div>
           )}
-          {tab === "applications" && <OwnerAdminApplications key={applicationId} onChanged={refreshWorkspace} applicationId={applicationId} />}
+          {tab === "applications" && <OwnerAdminApplications key={applicationId} onChanged={refreshWorkspace} applicationId={applicationId} refreshVersion={refreshVersion} />}
           {tab === "dashboard" && (
             <>
               {}

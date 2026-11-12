@@ -1,12 +1,12 @@
 ﻿"use client";
 import { useEffect, useRef, useState } from 'react';
-import { Check, CheckCircle2, Clock3, Mail, Phone, RefreshCw, Search, ShieldCheck, Users, X, XCircle, LoaderCircle, AlertCircle } from 'lucide-react';
+import { Check, CheckCircle2, Clock3, Mail, Phone, Search, ShieldCheck, Users, X, XCircle, LoaderCircle, AlertCircle } from 'lucide-react';
 import { usePreferences, useFormatters } from '@/context/PreferencesContext';
 
 type Application = { id: string; email: string; phone: string; first_name: string; last_name: string; status: string; created_at: string; rejection_reason: string | null };
 const button = 'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1672DC] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
 
-export default function OwnerAdminApplications({ onChanged, applicationId }: { onChanged?: () => void; applicationId?: string }) {
+export default function OwnerAdminApplications({ onChanged, applicationId, refreshVersion }: { onChanged: () => void; applicationId?: string; refreshVersion: number }) {
   const { translateText: t } = usePreferences();
   const { formatDate } = useFormatters();
   const [rows, setRows] = useState<Application[]>([]);
@@ -19,17 +19,25 @@ export default function OwnerAdminApplications({ onChanged, applicationId }: { o
   const [reason, setReason] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (decision) dialog.current?.showModal(); }, [decision]);
-  async function load() {
-    setLoading(true); setError('');
-    try {
-      const response = await fetch('/api/owner/admin-applications');
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
-      setRows(data.applications);
-    } catch { setError('Unable to load Admin applications.'); }
-    finally { setLoading(false); }
-  }
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      setLoading(true);
+      setError('');
+      try {
+        const response = await fetch('/api/owner/admin-applications', { signal: controller.signal, cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+        if (!controller.signal.aborted) setRows(data.applications);
+      } catch {
+        if (!controller.signal.aborted) setError('Unable to load Admin applications.');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [refreshVersion]);
   useEffect(() => {
     if (!loading && applicationId) document.getElementById(`application-${applicationId}`)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   }, [loading, applicationId]);
@@ -47,8 +55,6 @@ export default function OwnerAdminApplications({ onChanged, applicationId }: { o
         <div><h2 className="text-xl font-bold tracking-tight text-[#10243E]">{t('Admin applications')}</h2>
           <p className="mt-1 max-w-lg text-sm leading-relaxed text-[#66758A]">{t('Review applicants and manage access to your admin team.')}</p></div>
       </div>
-      <button className={`${button} self-start border border-[#D9E1EA] bg-white text-[#10243E] hover:bg-slate-50`} disabled={busy || loading} onClick={() => void load()}>
-        <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />{t('Refresh')}</button>
     </div>
     <div className="grid grid-cols-3 gap-2 sm:gap-4">{summary.map(({ status, label, icon: Icon, color }) =>
       <div key={status} className="rounded-xl border border-[#D9E1EA] bg-white p-3 sm:p-5">
@@ -107,7 +113,7 @@ export default function OwnerAdminApplications({ onChanged, applicationId }: { o
         try {
           const response = await fetch('/api/owner/admin-applications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: decision.row.id, action: decision.action, reason }) });
           const data = await response.json(); if (!response.ok) throw new Error(data.error);
-          setDecision(null); await load(); onChanged?.();
+          setDecision(null); onChanged();
         } catch { setError('Unable to review application. It may already be reviewed or the account may already exist.'); }
         finally { setBusy(false); }
       }}>
