@@ -142,7 +142,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const generation = sessionGeneration.current
     const restoreSession = async () => {
       try {
-        const profileResponse = await fetch("/api/users/me")
+        const profileResponse = await fetch("/api/users/me?session=optional", { cache: "no-store" })
         if (!profileResponse.ok) return
         const profileData = await profileResponse.json()
         const profile = profileData.user

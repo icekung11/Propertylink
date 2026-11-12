@@ -21,7 +21,7 @@ Base URL บน Production คือ [PropertyLink](https://propertylink-tau.ver
 | GET, POST, PATCH, DELETE | `/api/listings/[id]/images` | GET อ่านรายการรูปของประกาศสาธารณะ ส่วนเขียนใช้ Seller เจ้าของฉบับร่างหรือรายการที่ต้องแก้ |
 | PUT | `/api/listings/[id]/submit` | Seller เจ้าของประกาศส่งตรวจเมื่อข้อมูลและจำนวนรูปผ่านเงื่อนไข |
 | POST | `/api/listings/[id]/reveal-phone` | Buyer เท่านั้น บันทึกการเปิดดูเบอร์ของประกาศที่เผยแพร่ |
-| GET | `/api/listings/[id]/translation` | สาธารณะสำหรับประกาศที่อนุมัติ รับ `language=th` หรือ `en` |
+| GET | `/api/listings/[id]/translation` | สาธารณะสำหรับประกาศที่อนุมัติ รับ `language=th` หรือ `en` คืนข้อความต้นฉบับพร้อม `source: original` เมื่อบริการแปลไม่พร้อม |
 | POST | `/api/listings/[id]/view` | นับการเข้าชมประกาศสาธารณะ คุกกี้ช่วยป้องกันการนับซ้ำจากเบราว์เซอร์เดิม 30 นาที |
 | GET | `/api/categories` | สาธารณะ อ่านหมวดหมู่ที่เปิดใช้ |
 | GET | `/api/locations` | สาธารณะ อ่านรายการทำเล |
@@ -40,7 +40,7 @@ Base URL บน Production คือ [PropertyLink](https://propertylink-tau.ver
 | POST | `/api/auth/logout` | ยกเลิกเซสชันของผู้ใช้ที่ล็อกอินและล้างคุกกี้ |
 | POST | `/api/auth/forgot-password` | สาธารณะ บน Production ต้องมี webhook ส่งอีเมลและ `APP_URL` เมื่อขาดการตั้งค่าจะตอบ `503` |
 | POST | `/api/auth/reset-password` | สาธารณะ ใช้ reset token ที่ยังใช้ได้เพื่อเปลี่ยนรหัสและยกเลิกเซสชันเดิม |
-| GET, PUT, DELETE | `/api/users/me` | อ่านหรือแก้โปรไฟล์ตัวเอง และปิดบัญชีแบบ soft delete |
+| GET, PUT, DELETE | `/api/users/me` | อ่านหรือแก้โปรไฟล์ตัวเอง และปิดบัญชีแบบ soft delete โหมด `GET ?session=optional` คืน `user: null` เมื่อไม่มีเซสชันที่ใช้ได้ |
 | PUT | `/api/users/me/password` | เปลี่ยนรหัสผ่านตัวเองโดยตรวจรหัสเดิม |
 | GET, PUT | `/api/users/me/settings` | อ่านหรือบันทึกภาษา สกุลเงิน THB และตัวเลือกเครื่องหมายแจ้งเตือนของตัวเอง |
 

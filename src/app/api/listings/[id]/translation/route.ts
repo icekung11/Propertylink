@@ -27,10 +27,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const source = { title: listing.title, description: listing.description ?? '' };
     const stored = storedListingTranslation(listing.contentTranslations, source, language as 'th' | 'en');
     if (stored) return NextResponse.json({ translation: stored, language, source: 'stored' }, { headers: { 'Cache-Control': 'no-store' } });
-    if (!translationConfigured()) return unavailable();
+    const original = () => NextResponse.json({ translation: source, language, source: 'original' }, { headers: { 'Cache-Control': 'no-store' } });
+    if (!translationConfigured()) return original();
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
     if (!allowRequest(ip)) return NextResponse.json({ error: 'Please try again later.' }, { status: 429, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
-    const translation = await translateListingText(source, language as 'th' | 'en');
-    return NextResponse.json({ translation, language, source: 'automatic' }, { headers: { 'Cache-Control': 'no-store' } });
+    try {
+      const translation = await translateListingText(source, language as 'th' | 'en');
+      return NextResponse.json({ translation, language, source: 'automatic' }, { headers: { 'Cache-Control': 'no-store' } });
+    } catch {
+      return original();
+    }
   } catch { return unavailable(); }
 }
