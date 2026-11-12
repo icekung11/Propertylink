@@ -513,7 +513,7 @@ function OwnerDashboard() {
                           </span>
                         </p>
                         <p className="text-xs text-[#66758A] mt-0.5 truncate">
-                          {event.entity_type} {event.entity_id}
+                          {event.entity_type} {event.details?.listingReference ?? event.entity_id}
                           {event.details?.reason ? ` — "${event.details.reason}"` : ""}
                         </p>
                         <p className="text-xs text-[#66758A]">
@@ -571,7 +571,7 @@ function OwnerDashboard() {
                           {translateText(event.action)}
                         </td>
                         <td className="px-4 py-3 text-xs text-[#66758A]">
-                          {event.entity_type} · {event.entity_id}
+                          {event.entity_type} · {event.details?.listingReference ?? event.entity_id}
                         </td>
                         <td className="px-4 py-3 text-xs">
                           <span className="text-red-600 bg-red-50 px-1.5 py-0.5 rounded">

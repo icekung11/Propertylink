@@ -73,7 +73,7 @@ Base URL บน Production คือ [PropertyLink](https://propertylink-tau.ver
 | GET, POST | `/api/owner/admin-applications` | Owner อ่านคำขอและอนุมัติหรือปฏิเสธคำขอที่ผ่าน OTP |
 | GET, POST | `/api/owner/admins` | Owner ดูรายชื่อ Admin หรือแต่งตั้งจากบัญชีเดิม |
 | GET, PUT | `/api/owner/permissions` | Owner ดูหรือแก้สิทธิ์รวมของบทบาท Admin |
-| GET | `/api/owner/audit-logs` | Owner อ่านประวัติกิจกรรมแบบแบ่งหน้า |
+| GET | `/api/owner/audit-logs` | Owner อ่านบันทึกกิจกรรมและประวัติการตรวจประกาศรวมกันตามเวลาแบบแบ่งหน้า |
 | GET | `/api/owner/users` | Owner ค้นหาบัญชีที่เข้าเกณฑ์สำหรับแต่งตั้ง Admin |
 | GET | `/api/seed` | อ่านหมวดหมู่ผ่าน URL เดิม การ seed ทำผ่านคำสั่งบนฐานพัฒนา |
 | GET | `/api/seed-mock` | ปิด API seed ข้อมูลจำลอง คืน `410` |

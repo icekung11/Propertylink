@@ -405,13 +405,6 @@ export default function AdminWorkspace() {
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <button
-                            onClick={refreshQueue}
-                            className="flex items-center gap-1.5 text-xs bg-red-600 text-white px-3 py-1.5 rounded-lg hover:bg-red-700"
-                          >
-                            <RefreshCw className="w-3 h-3" aria-hidden="true" />{" "}
-                            {translateText("Refresh")}
-                          </button>
-                          <button
                             onClick={() => setStaleDataWarning(false)}
                             className="text-xs text-red-600 hover:underline"
                           >
@@ -603,16 +596,6 @@ export default function AdminWorkspace() {
                                     {translateText("Hide")}
                                   </button>
                                 )}
-                              <button
-                                onClick={refreshQueue}
-                                className="flex items-center gap-1.5 px-3 py-2 border border-[#D9E1EA] text-[#66758A] text-xs font-medium rounded-lg hover:bg-slate-50 transition-colors"
-                              >
-                                <RefreshCw
-                                  className="w-3.5 h-3.5"
-                                  aria-hidden="true"
-                                />{" "}
-                                {translateText("Refresh")}
-                              </button>
                             </div>
                           </div>
                         )}
