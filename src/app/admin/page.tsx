@@ -26,6 +26,9 @@ import StatusBadge from "../../components/StatusBadge"
 import AdminReports from '@/components/AdminReports'
 import { adaptListing } from "../../lib/property-adapter"
 import type { Property } from "../../types"
+import type { ListingReviewCheck } from "@/lib/listing-review-checklist"
+
+type ReviewProperty = Property & { reviewChecklist: ListingReviewCheck[] }
 
 type Tab = "approvals" | "reports"
 
@@ -79,7 +82,7 @@ export default function AdminWorkspace() {
   const [showHideConfirm, setShowHideConfirm] = useState(false)
   const [actionReason, setActionReason] = useState("")
   const [staleDataWarning, setStaleDataWarning] = useState(false)
-  const [pendingListings, setPendingListings] = useState<Property[]>([])
+  const [pendingListings, setPendingListings] = useState<ReviewProperty[]>([])
   const [queueLoading, setQueueLoading] = useState(true)
   const [queueError, setQueueError] = useState(false)
   const [actionLoading, setActionLoading] = useState(false)
@@ -106,7 +109,10 @@ export default function AdminWorkspace() {
       })
       .then((data) => {
         if (!cancelled)
-          setPendingListings((data.listings ?? []).map(adaptListing))
+          setPendingListings((data.listings ?? []).map((listing: Record<string, any>) => ({
+            ...adaptListing(listing),
+            reviewChecklist: listing.reviewChecklist ?? [],
+          })))
       })
       .catch(() => {
         if (!cancelled) setQueueError(true)
@@ -122,6 +128,7 @@ export default function AdminWorkspace() {
 
   const selectedProp =
     pendingListings.find((p) => p.id === selectedListing) ?? null
+  const reviewComplete = !!selectedProp?.reviewChecklist.length && selectedProp.reviewChecklist.every(check => check.passed)
 
   const handleNav = (id: Tab) => {
     setTab(id)
@@ -134,6 +141,10 @@ export default function AdminWorkspace() {
     reason = "",
   ) => {
     if (!selectedListing || !selectedProp || actionLoading || staleDataWarning) return
+    if (action === "APPROVE" && !reviewComplete) {
+      showToast("Complete the required data before approval.", "error")
+      return
+    }
     setActionLoading(true)
     try {
       const response = await fetch(
@@ -493,17 +504,11 @@ export default function AdminWorkspace() {
                           {translateText("Required Data Checklist")}
                         </h3>
                         <div className="grid grid-cols-2 gap-2">
-                          {[
-                            ["Title", !!selectedProp.title],
-                            ["Description", !!selectedProp.description],
-                            ["Price > 0", selectedProp.price > 0],
-                            ["Category", !!selectedProp.category],
-                            ["Location", !!selectedProp.location],
-                            ["Seller", !!selectedProp.sellerName],
-                            ["At least 3 photos", selectedProp.images.length >= 3],
-                          ].map(([label, ok]) => (
+                          {selectedProp.reviewChecklist.map(({ key, label, passed: ok }) => (
                             <div
-                              key={label as string}
+                              key={key}
+                              data-review-check={key}
+                              data-review-passed={ok}
                               className="flex items-center gap-2"
                             >
                               <span
@@ -523,11 +528,12 @@ export default function AdminWorkspace() {
                                     : "text-red-600 font-medium"
                                 }`}
                               >
-                                {translateText(label as string)}
+                                {translateText(label)}
                               </span>
                             </div>
                           ))}
                         </div>
+                        {!reviewComplete && <p className="mt-3 text-sm text-red-600">{translateText("Complete the required data before approval.")}</p>}
                       </div>
 
                       {}
@@ -543,7 +549,7 @@ export default function AdminWorkspace() {
                                 HAS_PERMISSION.LISTING_APPROVE && (
                                   <button
                                     onClick={handleApprove}
-                                    disabled={actionLoading || staleDataWarning}
+                                    disabled={actionLoading || staleDataWarning || !reviewComplete}
                                     className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-xl hover:bg-emerald-700 transition-colors"
                                   >
                                     <CheckCircle

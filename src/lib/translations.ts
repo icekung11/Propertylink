@@ -436,6 +436,7 @@ No listing selected	ยังไม่ได้เลือกประกาศ
 Select a listing from the queue to begin your review.	เลือกประกาศจากคิวเพื่อเริ่มตรวจสอบ
 Listing Info	ข้อมูลประกาศ
 Required Data Checklist	รายการข้อมูลที่จำเป็น
+Complete the required data before approval.	กรุณาให้ข้อมูลที่จำเป็นครบถ้วนก่อนอนุมัติ
 Review Actions	การตรวจสอบ
 Approve	อนุมัติ
 Reject	ไม่อนุมัติ

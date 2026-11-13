@@ -4,6 +4,7 @@ import { withUserContext } from "@/lib/db-session"
 import { handleDatabaseError } from "@/lib/db-errors"
 import { jsonSafe } from "@/lib/json-safe"
 import { canModerate } from "@/lib/admin-permissions"
+import { listingReviewChecklist } from "@/lib/listing-review-checklist"
 
 export async function PUT(
   request: NextRequest,
@@ -50,12 +51,22 @@ export async function PUT(
       await tx.$queryRaw`SELECT id FROM listings WHERE id = ${id}::uuid FOR UPDATE`
       const listing = await tx.listing.findFirst({
         where: { id, status: action === "HIDE" ? "APPROVED" : "PENDING" },
+        include: {
+          category: { select: { name: true } },
+          locations: { select: { name: true } },
+          seller: { select: { id: true, firstName: true, lastName: true } },
+          images: { select: { image_url: true } },
+        },
       })
       if (!listing) return null
       if (expectedUpdatedAt && listing.updatedAt.getTime() !== new Date(expectedUpdatedAt).getTime())
         return { stale: true as const }
       if (action === "APPROVE" && listing.sellerId === admin!.userId)
         return { selfApproval: true as const }
+      if (action === "APPROVE") {
+        const missingFields = listingReviewChecklist(listing).filter(check => !check.passed).map(check => check.key)
+        if (missingFields.length) return { incomplete: true as const, missingFields }
+      }
       const now = new Date()
       const updatedListing = await tx.listing.update({
         where: { id },
@@ -117,6 +128,8 @@ export async function PUT(
       })
     if ('stale' in result)
       return NextResponse.json({ error: 'This listing has been updated. Refresh before taking another action.' }, { status: 409 })
+    if ('incomplete' in result)
+      return NextResponse.json({ error: 'Complete the required data before approval.', code: 'LISTING_INCOMPLETE', missingFields: result.missingFields }, { status: 400 })
     return NextResponse.json(jsonSafe({ listing: result.updatedListing }))
   } catch (error) {
     return handleDatabaseError(error)

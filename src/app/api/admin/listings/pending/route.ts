@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { tryRole } from "@/lib/auth-guard"
 import { withUserContext } from "@/lib/db-session"
 import { handleDatabaseError } from "@/lib/db-errors"
+import { listingReviewChecklist } from "@/lib/listing-review-checklist"
 
 export async function GET(request: NextRequest) {
   const [admin, authError] = await tryRole(request, ["admin", "owner"])
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
     )
     const formatted = listings.map((listing) => ({
       ...listing,
+      reviewChecklist: listingReviewChecklist(listing),
       categoryId: Number(listing.categoryId),
       location_id: Number(listing.location_id),
       category: {
