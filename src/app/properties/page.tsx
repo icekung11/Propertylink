@@ -405,16 +405,17 @@ function PropertyListContent() {
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder={translateText("Search by title or location...")}
-              className="w-full pl-9 pr-4 py-2.5 border border-[#D9E1EA] rounded-xl text-sm focus:outline-none focus:border-[#1672DC] focus:ring-2 focus:ring-[#1672DC]/20 bg-white"
+              className="w-full pl-9 pr-10 py-2.5 border border-[#D9E1EA] rounded-xl text-sm focus:outline-none focus:border-[#1672DC] focus:ring-2 focus:ring-[#1672DC]/20 bg-white [&::-webkit-search-cancel-button]:hidden"
               aria-label={translateText("Search properties")}
             />
             {keyword && (
               <button
+                type="button"
                 onClick={() => setKeyword("")}
                 aria-label={translateText("Clear search")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#66758A] hover:text-[#10243E]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 flex size-8 items-center justify-center text-[#66758A] hover:text-[#10243E]"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
