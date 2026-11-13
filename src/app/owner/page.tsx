@@ -29,6 +29,21 @@ import OwnerAdminControls, { type ManagedAdmin } from "@/components/OwnerAdminCo
 
 type Tab = "dashboard" | "logs" | "applications"
 
+const AUDIT_STATUS_LABELS: Record<string, string> = {
+  pending: "Pending",
+  approved: "Approved",
+  rejected: "Rejected",
+  revision_required: "Needs Revision",
+  hidden: "Hidden",
+  buyer: "Buyer",
+  seller: "Seller",
+  admin: "Admin",
+  owner: "Owner",
+  unassigned: "Unassigned",
+  granted: "Granted",
+  "not granted": "Not granted",
+}
+
 const NAV_ITEMS: {
   id: Tab
   label: string
@@ -560,7 +575,14 @@ function OwnerDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#D9E1EA]">
-                    {auditRows.map((event) => (
+                    {auditRows.map((event) => {
+                      const applicationResult = event.action === "ADMIN_APPLICATION_APPROVED" ? "Approved"
+                        : event.action === "ADMIN_APPLICATION_REJECTED" ? "Rejected" : undefined
+                      const statusLabel = (value: unknown, fallback?: string) => {
+                        const status = (typeof value === "string" && value.trim()) || fallback
+                        return status ? translateText(AUDIT_STATUS_LABELS[status.toLowerCase()] ?? status) : "—"
+                      }
+                      return (
                       <tr key={event.id} className="hover:bg-slate-50">
                         <td className="px-4 py-3 text-xs font-semibold text-[#10243E]">
                           {event.actor_user_email ??
@@ -573,14 +595,12 @@ function OwnerDashboard() {
                         <td className="px-4 py-3 text-xs text-[#66758A]">
                           {event.entity_type} · {event.details?.listingReference ?? event.entity_id}
                         </td>
-                        <td className="px-4 py-3 text-xs">
-                          <span className="text-red-600 bg-red-50 px-1.5 py-0.5 rounded">
-                            {event.details?.before ? translateText(event.details.before) : "—"}
-                          </span>
-                          {" → "}
-                          <span className="text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">
-                            {event.details?.after ? translateText(event.details.after) : "—"}
-                          </span>
+                        <td className="px-4 py-3 text-xs font-medium">
+                          <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                            <span className="rounded bg-slate-100 px-2 py-1 text-slate-700">{statusLabel(event.details?.before, applicationResult && "Pending")}</span>
+                            <span className="text-slate-500">→</span>
+                            <span className="rounded bg-blue-50 px-2 py-1 text-blue-800">{statusLabel(event.details?.after, applicationResult)}</span>
+                          </div>
                         </td>
                         <td className="px-4 py-3 text-xs text-[#66758A] font-mono">
                           {event.ip_address || "—"}
@@ -592,7 +612,8 @@ function OwnerDashboard() {
                           {event.details?.reason || "—"}
                         </td>
                       </tr>
-                    ))}
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>
