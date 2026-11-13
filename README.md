@@ -12,7 +12,28 @@
 - PostgreSQL 16 หรือ Docker Compose สำหรับฐานข้อมูลพัฒนา
 - Git
 
-## ติดตั้ง
+## รันบนเครื่องโดยเชื่อม Supabase ของทีม
+
+หลังรับคำเชิญเข้า private repository ให้ clone โครงการและติดตั้ง Node.js 22 กับ Git จากนั้นคัดลอกไฟล์ตัวอย่าง
+
+```powershell
+Copy-Item .env.example .env
+```
+
+- `.env.example` ตั้ง host, port, database และบัญชี `propertylink_app` ของ Supabase ทีมไว้แล้ว เจ้าของโครงการส่ง `DATABASE_URL` ฉบับเต็มและ `SUPABASE_SECRET_KEY` ให้เพื่อนผ่านช่องทางส่วนตัว แล้วนำไปใส่ `.env`
+- สร้าง `AUTH_SECRET` ของเครื่องตัวเองด้วย `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` แล้วนำผลไปใส่ `.env`
+- ใช้ `APP_URL=http://localhost:3000` และ `SUPABASE_URL` ตามไฟล์ตัวอย่าง เพื่อเปิดเว็บ local ที่อ่านฐานและรูปจาก Supabase ร่วมกัน
+
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
+
+เปิด `http://localhost:3000` แล้วสมัครหรือใช้บัญชีที่ได้รับจากเจ้าของโครงการ ฐานร่วมมี migration และข้อมูลอยู่แล้ว เจ้าของโครงการดูแลการรัน migration และ seed ส่วนชุดทดสอบที่สร้างหรือแก้ fixtures ให้ใช้ฐานทดสอบ local แยก
+
+การเพิ่ม แก้ไข หรือลบข้อมูลผ่านเว็บ local ที่ใช้ค่าชุดนี้จะบันทึกลง Supabase เดียวกับเว็บที่เผยแพร่และสมาชิกทีมคนอื่น
+
+## ติดตั้งด้วยฐานข้อมูล local
 
 ```bash
 git clone https://github.com/icekung11/Propertylink.git
