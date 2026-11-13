@@ -29,3 +29,12 @@ export function localizedLocation(value: string, language: Language): string {
     return label ? part.replace(key, label) : part;
   }).join('');
 }
+
+export function locationSearchTerms(value: string): string[] {
+  const needle = value.trim().toLowerCase();
+  const terms = [value, localizedLocation(value, 'th'), localizedLocation(value, 'en')];
+  for (const [english, thai] of Object.entries(THAI_LOCATIONS)) {
+    if (english.toLowerCase().includes(needle) || thai.includes(needle)) terms.push(english, thai);
+  }
+  return [...new Set(terms)];
+}

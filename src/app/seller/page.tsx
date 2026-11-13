@@ -654,7 +654,7 @@ function SellerWorkspaceContent() {
                 className="w-full px-3.5 py-2.5 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-[#1672DC] bg-white"
               >
                 {categoryOptions.map((category) => (
-                  <option key={category.id} value={translateText(category.name)}>
+                  <option key={category.id} value={category.name}>
                     {translateText(category.name)}
                   </option>
                 ))}

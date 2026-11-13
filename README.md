@@ -170,6 +170,8 @@ public/                   Static assets
 
 คำแปลผูกกับ hash ของชื่อและรายละเอียดต้นฉบับ หากแก้ข้อความ ระบบจะไม่ใช้คำแปลเก่า ประกาศใหม่หรือข้อความที่แก้ใหม่ต้องเพิ่มคำแปลให้ หรือเลือกเชื่อมบริการแปลอัตโนมัติภายหลัง หากไม่มีคำแปลที่ตรงกัน หน้าจอจะแสดงต้นฉบับ
 
+การค้นหาครอบคลุมต้นฉบับและคำแปล TH/EN ที่ยังตรงกับ source hash รวมทั้งชื่อทำเลไทย/อังกฤษที่ระบบมีคำแปลอ้างอิง ตรวจด้วย `node scripts/verify-thai-listing-search.cjs` และ `node scripts/verify-thai-search-browser.cjs` บนฐานทดสอบ local
+
 บริการแปลภายนอกเป็นตัวเลือกเสริมสำหรับรายการที่ยังไม่มีคำแปล โดยรองรับ HTTP contract นี้:
 
 - ตั้ง `LISTING_TRANSLATION_URL` เป็น HTTPS endpoint และ `LISTING_TRANSLATION_TOKEN` ใน `.env` ฝั่ง server; HTTP อนุญาตเฉพาะ localhost ใน development

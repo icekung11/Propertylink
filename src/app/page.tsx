@@ -131,7 +131,7 @@ export default function Home() {
                   >
                     <option value="">{translateText("All Categories")}</option>
                     {CATEGORIES.map((c) => (
-                      <option key={c.id} value={c.label}>
+                      <option key={c.id} value={c.id}>
                         {translateText(c.label)}
                       </option>
                     ))}

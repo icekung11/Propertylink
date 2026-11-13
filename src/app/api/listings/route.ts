@@ -9,6 +9,10 @@ import { publicListing } from "@/lib/public-listing"
 import { parseListingAddress } from "@/lib/listing-address"
 import { parseListingContact } from "@/lib/listing-contact"
 import { parseListingProvince, resolveListingProvince } from "@/lib/listing-province"
+import { translatedListingIds } from "@/lib/translated-listing-search"
+import { locationSearchTerms } from "@/lib/location-labels"
+import { translate } from "@/lib/translations"
+import { categorySearchValue } from "@/lib/category-filter"
 
 function parseBigIntId(value: unknown): bigint | null {
   const input =
@@ -244,22 +248,25 @@ export async function GET(request: Request) {
       )
     }
 
+    const categoryName = category ? translate(category, 'en') : ''
+    const categoryCode = category ? categorySearchValue(category) : ''
     const categoryFilter: Prisma.CategoryWhereInput | undefined = category
       ? /^\d+$/.test(category)
         ? { id: BigInt(category) }
         : {
             OR: [
-              { code: { equals: category, mode: "insensitive" } },
+              { code: { equals: categoryCode, mode: "insensitive" } },
               { slug: { equals: category, mode: "insensitive" } },
-              { name: { equals: category, mode: "insensitive" } },
+              { name: { equals: categoryName, mode: "insensitive" } },
             ],
           }
       : undefined
     const locationFilter: Prisma.LocationWhereInput | undefined = location
       ? /^\d+$/.test(location)
         ? { id: BigInt(location) }
-        : { name: { contains: location, mode: "insensitive" } }
+        : { OR: locationSearchTerms(location).map(name => ({ name: { contains: name, mode: "insensitive" } })) }
       : undefined
+    const matchingTranslations = keyword ? await translatedListingIds(keyword) : []
     const where: Prisma.ListingWhereInput = {
       status: "APPROVED",
       ...(keyword
@@ -268,8 +275,9 @@ export async function GET(request: Request) {
               { title: { contains: keyword, mode: "insensitive" } },
               { description: { contains: keyword, mode: "insensitive" } },
               {
-                locations: { name: { contains: keyword, mode: "insensitive" } },
+                locations: { OR: locationSearchTerms(keyword).map(name => ({ name: { contains: name, mode: "insensitive" } })) },
               },
+              { id: { in: matchingTranslations } },
             ],
           }
         : {}),

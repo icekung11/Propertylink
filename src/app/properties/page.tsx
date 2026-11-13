@@ -19,11 +19,13 @@ import {
 } from "lucide-react"
 import PropertyCard from "../../components/PropertyCard"
 import { adaptListing } from "../../lib/property-adapter"
+import { localizedLocation } from "@/lib/location-labels"
+import { categorySearchValue } from "@/lib/category-filter"
 
 const ITEMS_PER_PAGE = 9
 
 function PropertyListContent() {
-  const { translateText } = usePreferences();
+  const { translateText, preferences } = usePreferences();
 
   const searchParams = useSearchParams()
   const pathname = usePathname()
@@ -75,6 +77,7 @@ function PropertyListContent() {
   const [categories, setCategories] = useState<Array<{
     id: string | number
     name: string
+    code: string
   }>>([])
   const [locations, setLocations] = useState<Array<{
     id: string | number
@@ -160,9 +163,11 @@ function PropertyListContent() {
           ).map((row: {
             id: string | number
             name: string
+            code: string
           }) => ({
             id: row.id,
             name: row.name,
+            code: row.code,
           })),
         )
         const uniqueLocations = new Map<string, {
@@ -182,6 +187,7 @@ function PropertyListContent() {
   }, [])
 
   const filtered = properties
+  const activeCategory = categories.find(item => String(item.id) === category || categorySearchValue(item.code) === categorySearchValue(category))?.code ?? category
   const totalPages = Math.ceil(total / ITEMS_PER_PAGE)
   const paginated = properties
 
@@ -231,14 +237,14 @@ function PropertyListContent() {
               <input
                 type="radio"
                 name="category"
-                value={translateText(c.name)}
-                checked={category === c.name}
-                onChange={() => setCategory(c.name)}
+                value={c.code}
+                checked={activeCategory === c.code}
+                onChange={() => setCategory(c.code)}
                 className="accent-[#1672DC]"
               />
               <span
                 className={`text-sm transition-colors ${
-                  category === c.name
+                  activeCategory === c.code
                     ? "text-[#1672DC] font-medium"
                     : "text-[#10243E] group-hover:text-[#1672DC]"
                 }`}
@@ -331,7 +337,7 @@ function PropertyListContent() {
                     : "text-[#10243E] group-hover:text-[#1672DC]"
                 }`}
               >
-                {l.name}
+                {localizedLocation(l.name, preferences.language)}
               </span>
             </label>
           ))}
