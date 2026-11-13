@@ -8,6 +8,7 @@ import { tryRole } from "@/lib/auth-guard"
 import { publicListing } from "@/lib/public-listing"
 import { parseListingAddress } from "@/lib/listing-address"
 import { parseListingContact } from "@/lib/listing-contact"
+import { parseListingProvince, resolveListingProvince } from "@/lib/listing-province"
 
 function parseBigIntId(value: unknown): bigint | null {
   const input =
@@ -40,6 +41,8 @@ export async function POST(request: NextRequest) {
     const price = Number(body.price)
     const categoryId = parseBigIntId(body.categoryId ?? body.category_id)
     const locationId = parseBigIntId(body.locationId ?? body.location_id)
+    const province = body.province === undefined ? undefined : parseListingProvince(body.province)
+    if (province === null) return NextResponse.json({ error: "Enter a province up to 200 characters." }, { status: 400 })
     const address = parseListingAddress(body)
     if (!address) return NextResponse.json({ error: "Invalid listing address." }, { status: 400 })
     const contact = parseListingContact(body)
@@ -65,9 +68,9 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       )
     }
-    if (!categoryId || !locationId) {
+    if (!categoryId || (!province && !locationId)) {
       return NextResponse.json(
-        { error: "A valid categoryId and locationId are required." },
+        { error: "A valid categoryId and a province or locationId are required." },
         { status: 400 },
       )
     }
@@ -95,17 +98,18 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await withUserContext(user!.userId, async (tx) => {
-      const [category, location] = await Promise.all([
-        tx.category.findFirst({
-          where: { id: categoryId, is_active: true },
-          select: { id: true },
-        }),
-        tx.location.findUnique({
-          where: { id: locationId },
-          select: { id: true },
-        }),
-      ])
-      if (!category || !location) return null
+      const category = await tx.category.findFirst({
+        where: { id: categoryId, is_active: true },
+        select: { id: true },
+      })
+      if (!category) return null
+      const location = province
+        ? await resolveListingProvince(tx, province)
+        : await tx.location.findUnique({
+            where: { id: locationId! },
+            select: { id: true },
+          })
+      if (!location) return null
 
       const listingNo = `L${new Date().getFullYear().toString().slice(-2)}${randomBytes(5).toString("hex").toUpperCase()}`
       const slugBase =
@@ -121,7 +125,7 @@ export async function POST(request: NextRequest) {
           listingNo,
           sellerId: user!.userId,
           categoryId,
-          location_id: locationId,
+          location_id: location.id,
           ...address,
           ...contact,
           title,

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import { useApp } from "@/context/AppContext"
 import { uploadListingImages } from "@/lib/upload-listing-images"
 import { LISTING_ADDRESS_FIELDS } from "@/lib/listing-address"
+import { adaptListing } from "@/lib/property-adapter"
 
 export default function ListingEditor({
   id,
@@ -25,23 +26,16 @@ export default function ListingEditor({
     id: string
     name: string
   }>>([])
-  const [locations, setLocations] = useState<Array<{
-    id: string
-    name: string
-  }>>([])
   useEffect(() => {
     const controller = new AbortController()
-    Promise.all(
-      ["/api/categories", "/api/locations"].map(async (url) => {
-        const response = await fetch(url, { signal: controller.signal })
+    fetch("/api/categories", { signal: controller.signal })
+      .then(async (response) => {
         if (!response.ok)
-          throw new Error("Unable to load categories and locations.")
+          throw new Error("Unable to load categories.")
         return response.json()
-      }),
-    )
-      .then(([categoryData, locationData]) => {
+      })
+      .then((categoryData) => {
         setCategories(categoryData.categories)
-        setLocations(locationData.locations)
       })
       .catch((failure) => {
         if (!controller.signal.aborted) setError(failure.message)
@@ -149,6 +143,7 @@ export default function ListingEditor({
                     ].includes(key),
                 ),
               )
+              if (body.province === adaptListing(listing).location.province) delete body.province
               try {
                 const response = await fetch(`/api/seller/listings/${id}`, {
                   method: "PUT",
@@ -229,27 +224,14 @@ export default function ListingEditor({
               </select>
             </label>
             <label className="block text-sm">
-              {translateText("Location")}
-              <select
-                name="locationId"
-                defaultValue={listing.location_id}
+              {translateText("Province")}
+              <input
+                name="province"
+                defaultValue={adaptListing(listing).location.province}
                 required
+                maxLength={200}
                 className="w-full block border rounded-lg p-2"
-              >
-                <option value={listing.location_id}>
-                  {listing.locations.name}
-                </option>
-                {locations
-                  .filter(
-                    (location) =>
-                      String(location.id) !== String(listing.location_id),
-                  )
-                  .map((location) => (
-                    <option key={location.id} value={location.id}>
-                      {location.name}
-                    </option>
-                  ))}
-              </select>
+              />
             </label>
             {LISTING_ADDRESS_FIELDS.map(([field, label, maxLength]) => (
               <label key={field} className="block text-sm">

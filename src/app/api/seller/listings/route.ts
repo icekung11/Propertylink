@@ -8,12 +8,15 @@ import { jsonSafe } from '@/lib/json-safe';
 import { readPagination } from '@/lib/pagination';
 import { parseListingAddress } from '@/lib/listing-address';
 import { parseListingContact } from '@/lib/listing-contact';
+import { parseListingProvince, resolveListingProvince } from '@/lib/listing-province';
 
 export async function POST(request: NextRequest) {
   try {
     const [user, authError] = await tryRole(request, ['seller']);
     if (authError) return authError;
     const body = await request.json();
+    const province = body.province === undefined ? undefined : parseListingProvince(body.province);
+    if (province === null) return NextResponse.json({ error: 'Enter a province up to 200 characters.' }, { status: 400 });
     const address = parseListingAddress(body);
     if (!address) return NextResponse.json({ error: 'Invalid listing address.' }, { status: 400 });
     const contact = parseListingContact(body);
@@ -36,8 +39,9 @@ export async function POST(request: NextRequest) {
         throw new Error('Seller not found');
       }
 
-      // ถ้าไม่มี locationId ให้ดึง location ตัวแรกมาใช้เป็น default
       let locId = locationId ? BigInt(locationId) : null;
+      if (province) locId = (await resolveListingProvince(tx, province)).id;
+      // Preserve the fallback used by existing callers that omit a location.
       if (!locId) {
         const firstLoc = await tx.location.findFirst();
         if (firstLoc) {

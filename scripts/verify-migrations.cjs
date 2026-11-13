@@ -33,6 +33,12 @@ async function main() {
     `
     if (!schema.old_table_removed || !schema.role_fk) throw new Error("Expected one role foreign key on users")
     console.log("PASS migration chain replays on an empty database (21 tables, role foreign key on users).")
+    const [provincePrivileges] = await test.$queryRaw`SELECT
+      has_table_privilege('propertylink_app', 'public.locations', 'INSERT') AS insert_location,
+      has_sequence_privilege('propertylink_app', 'public.locations_id_seq', 'USAGE') AS use_location_sequence`
+    if (!provincePrivileges.insert_location || !provincePrivileges.use_location_sequence)
+      throw new Error("Application role cannot save newly entered provinces")
+    console.log("PASS application role can insert newly entered provinces.")
     for (let run = 0; run < 2; run++) {
       const seeded = spawnSync(process.execPath, ["scripts/seed-db.cjs"], {
         env: {

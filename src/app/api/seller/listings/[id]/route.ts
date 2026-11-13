@@ -6,6 +6,7 @@ import { jsonSafe } from "@/lib/json-safe"
 import { removeStoredImage } from "@/lib/image-storage"
 import { parseListingAddress } from "@/lib/listing-address"
 import { parseListingContact } from "@/lib/listing-contact"
+import { parseListingProvince, resolveListingProvince } from "@/lib/listing-province"
 
 export async function GET(
   request: NextRequest,
@@ -79,6 +80,8 @@ export async function PUT(
   const { id } = await params
   try {
     const b = await request.json()
+    const province = b.province === undefined ? undefined : parseListingProvince(b.province)
+    if (province === null) return NextResponse.json({ error: "Enter a province up to 200 characters." }, { status: 400 })
     const address = parseListingAddress(b)
     if (!address) return NextResponse.json({ error: "Invalid listing address." }, { status: 400 })
     const contact = parseListingContact(b)
@@ -140,6 +143,7 @@ export async function PUT(
         if (b[key] !== undefined) data[key] = b[key]
       if (b.categoryId !== undefined) data.categoryId = BigInt(b.categoryId)
       if (b.locationId !== undefined) data.location_id = BigInt(b.locationId)
+      if (province !== undefined) data.location_id = (await resolveListingProvince(tx, province)).id
       if (b.landAreaSqwa !== undefined) data.landAreaSqwa = b.landAreaSqwa
       if (b.usableAreaSqm !== undefined) data.usableAreaSqm = b.usableAreaSqm
       return tx.listing.update({ where: { id, sellerId: user!.userId }, data })

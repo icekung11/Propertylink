@@ -5,7 +5,6 @@ import NextImage from "next/image";
 import { usePreferences, useFormatters } from "@/context/PreferencesContext";
 import { LISTING_ADDRESS_FIELDS } from "@/lib/listing-address";
 import { LISTING_CONTACT_FIELDS } from "@/lib/listing-contact";
-import { localizedLocation } from "@/lib/location-labels";
 
 // Form states for Create Listing
 /* Mobile sidebar overlay */ /* Desktop sidebar */ /* Main content */ /* Status guide */ /* Delete confirm modal */ /* Timeline modal */ /* OTP Verification modal */
@@ -110,11 +109,6 @@ function SellerWorkspaceContent() {
     id: number
     name: string
   }>>([])
-  const [locationOptions, setLocationOptions] = useState<Array<{
-    id: number
-    name: string
-    location_type: string
-  }>>([])
 
   useEffect(() => {
     if (user) setProfile({ firstName: user.firstName, lastName: user.lastName })
@@ -183,29 +177,19 @@ function SellerWorkspaceContent() {
   }, [user, listingsRefreshKey, tab])
 
   useEffect(() => {
-    Promise.all([
-      fetch("/api/categories").then(async (response) => {
+    fetch("/api/categories")
+      .then(async (response) => {
         if (!response.ok) throw new Error()
         return response.json()
-      }),
-      fetch("/api/locations").then(async (response) => {
-        if (!response.ok) throw new Error()
-        return response.json()
-      }),
-    ])
-      .then(([categories, locations]) => {
+      })
+      .then((categories) => {
         setCategoryOptions(
           categories.categories ??
-            [],
-        )
-        setLocationOptions(
-          locations.locations ??
             [],
         )
       })
       .catch(() => {
         setCategoryOptions([])
-        setLocationOptions([])
       })
   }, [])
   const [formData, setFormData] = useState({
@@ -237,13 +221,6 @@ function SellerWorkspaceContent() {
   const selectedCategoryId = categoryOptions.find(
     (category) => category.name === formData.category,
   )?.id
-  const province = formData.province.trim().toLowerCase()
-  const matchingLocations = locationOptions.filter(({ name }) =>
-    [name, localizedLocation(name, "th"), localizedLocation(name, "en")]
-      .some((label) => label.toLowerCase() === province),
-  )
-  const selectedLocation = matchingLocations.find(({ location_type }) => location_type === "province")
-    ?? matchingLocations[0]
 
   const submitExistingListing = async (id: string) => {
     try {
@@ -444,8 +421,8 @@ function SellerWorkspaceContent() {
       showToast("Enter a title, valid price, category and location.", "error")
       return
     }
-    if (!selectedLocation) {
-      showToast("Enter a province from the available locations.", "error")
+    if (!formData.province.trim()) {
+      showToast("Enter a province.", "error")
       setCreateStep(1)
       return
     }
@@ -469,7 +446,7 @@ function SellerWorkspaceContent() {
         description: formData.description,
         price: formData.price,
         categoryId: selectedCategoryId,
-        locationId: selectedLocation.id,
+        province: formData.province.trim(),
         district: formData.district.trim() || null,
         subdistrict: formData.subdistrict.trim() || null,
         postalCode: formData.postalCode.trim() || null,
@@ -929,10 +906,10 @@ function SellerWorkspaceContent() {
               {translateText("Review your listing before submitting. All required fields must be complete. Your listing reference will be assigned automatically upon submission.")}</div>
           </div>
           <div className="bg-slate-50 rounded-lg p-4 space-y-2">
-            {selectedLocation && (
+            {formData.province.trim() && (
               <div className="flex justify-between gap-3 text-sm">
                 <span className="text-[#66758A]">{translateText("Location")}</span>
-                <span className="text-right text-[#10243E]">{formatLocation([selectedLocation.name, formData.district.trim(), formData.subdistrict.trim()].filter(Boolean).join(", "))} {formData.postalCode}</span>
+                <span className="text-right text-[#10243E]">{formatLocation([formData.province.trim(), formData.district.trim(), formData.subdistrict.trim()].filter(Boolean).join(", "))} {formData.postalCode}</span>
               </div>
             )}
             <div className="flex justify-between text-sm">

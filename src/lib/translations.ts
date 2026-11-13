@@ -563,7 +563,9 @@ Province	จังหวัด
 District	อำเภอ/เขต
 Subdistrict	ตำบล/แขวง
 Postal Code	รหัสไปรษณีย์
-Enter a province from the available locations.	กรุณากรอกจังหวัดจากรายการทำเลที่มี
+Enter a province.	กรุณากรอกจังหวัด
+Unable to load categories.	ไม่สามารถโหลดหมวดหมู่ได้
+Enter a province up to 200 characters.	กรุณากรอกจังหวัดไม่เกิน 200 ตัวอักษร
 Enter a five-digit postal code.	กรอกรหัสไปรษณีย์ 5 หลัก
 Invalid listing address.	ข้อมูลที่อยู่ประกาศไม่ถูกต้อง
 Contact information (optional)	ข้อมูลติดต่อ (ไม่บังคับ)
