@@ -617,7 +617,8 @@ Object.assign(THAI_MESSAGES, {
   'Phone verified. Waiting for Owner approval.': 'ยืนยันเบอร์โทรแล้ว รอ Owner อนุมัติก่อนสร้างบัญชี Admin',
   'Pending Owner approval': 'รอ Owner อนุมัติ',
   'pending': 'รออนุมัติ', 'approved': 'อนุมัติแล้ว', 'rejected': 'ปฏิเสธแล้ว',
-  'An application with this email or phone number is already pending.': 'มีคำขอที่ใช้อีเมลหรือเบอร์โทรนี้รออยู่แล้ว',
+  'An application with this email is already pending.': 'มีคำขอที่ใช้อีเมลนี้รออยู่แล้ว',
+  'An account with this email already exists.': 'มีบัญชีที่ใช้อีเมลนี้อยู่แล้ว',
 });
 Object.assign(THAI_MESSAGES, {
   'Review applicants and manage access to your admin team.': 'ตรวจสอบข้อมูลผู้สมัครและจัดการการเข้าถึงของทีมผู้ดูแลระบบ',

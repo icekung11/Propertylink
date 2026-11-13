@@ -19,21 +19,17 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const userId = typeof body.userId === 'string' ? body.userId : '';
-    const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
     const otpCode = typeof body.otpCode === 'string' ? body.otpCode.trim() : '';
-    if ((!userId && !phone) || (userId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) || !/^\d{6}$/.test(otpCode)) {
-      return NextResponse.json({ error: 'Provide a valid phone or userId and a 6-digit OTP.' }, { status: 400 });
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId) || !/^\d{6}$/.test(otpCode)) {
+      return NextResponse.json({ error: 'Provide a valid userId and a 6-digit OTP.' }, { status: 400 });
     }
 
     {
       const applicationResult = await withUserContext(null, async (tx) => {
-        await tx.$queryRaw`SELECT set_config('app.application_id', ${userId}, true),
-          set_config('app.application_phone', ${phone}, true)`;
+        await tx.$queryRaw`SELECT set_config('app.application_id', ${userId}, true)`;
         const [application] = await tx.$queryRaw<Array<{ id: string; status: string; attempts: number; otp_hash: string; otp_expires_at: Date }>>`
           SELECT id,status,attempts,otp_hash,otp_expires_at FROM admin_applications
-          WHERE (${userId} <> '' AND id=NULLIF(${userId},'')::uuid)
-             OR (${userId} = '' AND phone=${phone} AND status='pending_verification')
-          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`;
+          WHERE id=${userId}::uuid FOR UPDATE`;
         if (!application) return 'not_found';
         if (application.status !== 'pending_verification' || application.attempts >= MAX_ATTEMPTS || application.otp_expires_at <= new Date()) return 'invalid';
         if (!matchesOtp(otpCode, application.otp_hash)) {
@@ -49,7 +45,7 @@ export async function POST(request: Request) {
 
     const otp = await prisma.otp_verifications.findFirst({
       where: {
-        ...(userId ? { user_id: userId } : { phone }),
+        user_id: userId,
         purpose: 'register',
         is_used: false,
         attempts: { lt: MAX_ATTEMPTS },

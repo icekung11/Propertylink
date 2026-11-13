@@ -47,9 +47,9 @@ export async function POST(request: Request) {
 
     const targetRole = await prisma.role.findUnique({ where: { code: roleCode } });
     if (!targetRole) return NextResponse.json({ error: 'The selected account type is unavailable.' }, { status: 503 });
-    const existing = await prisma.user.findFirst({ where: { OR: [{ email }, { phone }] }, select: { email: true, phone: true } });
+    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
     if (existing) {
-      return NextResponse.json({ error: 'An account with this email or phone number already exists.' }, { status: 409 });
+      return NextResponse.json({ error: 'An account with this email already exists.' }, { status: 409 });
     }
 
     const otpCode = randomInt(100000, 1000000).toString();
@@ -61,9 +61,9 @@ export async function POST(request: Request) {
       await tx.$queryRaw`SELECT set_config('app.registration_email', ${email}, true),
         set_config('app.registration_phone', ${phone}, true)`;
       await tx.$executeRaw`DELETE FROM admin_applications
-        WHERE (email=${email} OR phone=${phone}) AND status='pending_verification' AND otp_expires_at <= now()`;
+        WHERE email=${email} AND status='pending_verification' AND otp_expires_at <= now()`;
       const pending = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id FROM admin_applications WHERE (email=${email} OR phone=${phone})
+        SELECT id FROM admin_applications WHERE email=${email}
         AND status IN ('pending_verification','pending') LIMIT 1`;
       if (pending.length) return null;
       if (roleCode === 'admin') {
@@ -106,7 +106,7 @@ export async function POST(request: Request) {
       return user;
     });
 
-    if (!result) return NextResponse.json({ error: 'An application with this email or phone number is already pending.' }, { status: 409 });
+    if (!result) return NextResponse.json({ error: 'An application with this email is already pending.' }, { status: 409 });
     return NextResponse.json({
       message: 'Enter the demo OTP shown on screen.',
       userId: result.id,
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
   } catch (error: any) {
     console.error('[Register failed]', error?.name, error?.code);
     if (error?.code === 'P2002' || (error?.code === 'P2010' && error.meta?.code === '23505')) {
-      return NextResponse.json({ error: 'An account with this email or phone number already exists.' }, { status: 409 });
+      return NextResponse.json({ error: 'An account with this email already exists.' }, { status: 409 });
     }
     return NextResponse.json({ error: 'Unable to register right now.' }, { status: 503 });
   }
