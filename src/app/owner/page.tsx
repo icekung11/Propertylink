@@ -44,6 +44,17 @@ const AUDIT_STATUS_LABELS: Record<string, string> = {
   "not granted": "Not granted",
 }
 
+const AUDIT_STATUS_TONES: Record<string, string> = {
+  Pending: "bg-amber-100 text-amber-900",
+  Approved: "bg-emerald-100 text-emerald-900",
+  Rejected: "bg-red-100 text-red-900",
+  "Needs Revision": "bg-orange-100 text-orange-900",
+  Hidden: "bg-violet-100 text-violet-900",
+  Granted: "bg-emerald-100 text-emerald-900",
+  "Not granted": "bg-red-100 text-red-900",
+  Admin: "bg-blue-100 text-blue-900",
+}
+
 const NAV_ITEMS: {
   id: Tab
   label: string
@@ -580,8 +591,10 @@ function OwnerDashboard() {
                         : event.action === "ADMIN_APPLICATION_REJECTED" ? "Rejected" : undefined
                       const statusLabel = (value: unknown, fallback?: string) => {
                         const status = (typeof value === "string" && value.trim()) || fallback
-                        return status ? translateText(AUDIT_STATUS_LABELS[status.toLowerCase()] ?? status) : "—"
+                        return status ? AUDIT_STATUS_LABELS[status.toLowerCase()] ?? status : "—"
                       }
+                      const before = statusLabel(event.details?.before, applicationResult && "Pending")
+                      const after = statusLabel(event.details?.after, applicationResult)
                       return (
                       <tr key={event.id} className="hover:bg-slate-50">
                         <td className="px-4 py-3 text-xs font-semibold text-[#10243E]">
@@ -597,9 +610,9 @@ function OwnerDashboard() {
                         </td>
                         <td className="px-4 py-3 text-xs font-medium">
                           <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                            <span className="rounded bg-slate-100 px-2 py-1 text-slate-700">{statusLabel(event.details?.before, applicationResult && "Pending")}</span>
+                            <span className={`rounded px-2 py-1 ${AUDIT_STATUS_TONES[before] ?? "bg-slate-100 text-slate-700"}`}>{translateText(before)}</span>
                             <span className="text-slate-500">→</span>
-                            <span className="rounded bg-blue-50 px-2 py-1 text-blue-800">{statusLabel(event.details?.after, applicationResult)}</span>
+                            <span className={`rounded px-2 py-1 ${AUDIT_STATUS_TONES[after] ?? "bg-slate-100 text-slate-700"}`}>{translateText(after)}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3 text-xs text-[#66758A] font-mono">
