@@ -2,7 +2,22 @@ import type { Language } from './preferences';
 
 // Source phrases are stable message keys. Never translate stored listing data,
 // account identities, API values, URLs or role/status codes.
-const phrases = `Search address on map	ค้นหาที่อยู่บนแผนที่
+const phrases = `Unable to update profile	อัปเดตโปรไฟล์ไม่สำเร็จ
+Unable to submit listing	ส่งประกาศไม่สำเร็จ
+Unable to update listing	อัปเดตประกาศไม่สำเร็จ
+Unable to save listing.	บันทึกประกาศไม่สำเร็จ
+Unable to load permissions.	โหลดข้อมูลสิทธิ์ไม่สำเร็จ
+Unable to load moderation queue	โหลดคิวตรวจสอบประกาศไม่สำเร็จ
+Moderation failed	ดำเนินการกับประกาศไม่สำเร็จ
+Moderation failed.	ดำเนินการกับประกาศไม่สำเร็จ
+Unable to send inquiry.	ส่งข้อความสอบถามไม่สำเร็จ
+Unable to update inquiry status.	อัปเดตสถานะข้อความสอบถามไม่สำเร็จ
+Unable to send reply.	ส่งข้อความตอบกลับไม่สำเร็จ
+Unable to change password.	เปลี่ยนรหัสผ่านไม่สำเร็จ
+Pending listing not found.	ไม่พบประกาศที่รอตรวจสอบ
+Self-approval is forbidden.	คุณไม่สามารถอนุมัติประกาศของตนเองได้
+This listing has been updated. Refresh before taking another action.	ประกาศนี้ถูกอัปเดตแล้ว กรุณารีเฟรชก่อนดำเนินการต่อ
+Search address on map	ค้นหาที่อยู่บนแผนที่
 Refresh messages	โหลดข้อความใหม่
 Loading messages…	กำลังโหลดข้อความ…
 Unable to load messages.	โหลดข้อความไม่สำเร็จ
@@ -406,6 +421,9 @@ View	ดู
 Timeline	ประวัติสถานะ
 Listing Timeline	ประวัติสถานะประกาศ
 No timeline events to display.	ยังไม่มีประวัติสถานะ
+Withdraw Listing	ถอนประกาศ
+Withdraw this listing from public search?	ยืนยันการถอนประกาศออกจากหน้าค้นหาสาธารณะหรือไม่
+Listing withdrawn.	ถอนประกาศแล้ว
 Mark Sold	ทำเครื่องหมายว่าขายแล้ว
 Draft	ฉบับร่าง
 Pending	รอตรวจสอบ

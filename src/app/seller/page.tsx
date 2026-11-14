@@ -19,6 +19,7 @@ import {
   Settings,
   LogOut,
   Eye,
+  EyeOff,
   Edit,
   Trash2,
   Send,
@@ -91,6 +92,7 @@ function SellerWorkspaceContent() {
     created_at: string
   }>>([])
   const [timelineError, setTimelineError] = useState("")
+  const [confirmWithdraw, setConfirmWithdraw] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [viewTimeline, setViewTimeline] = useState<string | null>(null)
   const [phoneVerified, setPhoneVerified] = useState(false)
@@ -241,26 +243,28 @@ function SellerWorkspaceContent() {
     }
   }
 
-  const markListingSold = async (id: string) => {
+  const updateListingStatus = async (id: string, status: "SOLD" | "CLOSED") => {
     try {
       const response = await fetch(
         `/api/seller/listings/${encodeURIComponent(id)}/status`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: "SOLD" }),
+          body: JSON.stringify({ status }),
         },
       )
       const data = await response.json()
       if (!response.ok)
         throw new Error(data.error || "Unable to update listing")
-      showToast("Listing marked as sold.", "success")
+      showToast(status === "CLOSED" ? "Listing withdrawn." : "Listing marked as sold.", "success")
       setListingsRefreshKey((value) => value + 1)
+      return true
     } catch (error) {
       showToast(
         error instanceof Error ? error.message : "Unable to update listing.",
         "error",
       )
+      return false
     }
   }
 
@@ -567,7 +571,20 @@ function SellerWorkspaceContent() {
       )
     }
     if (status === "APPROVED") {
-      actions.push(btn("Mark Sold", CheckCircle, () => markListingSold(id)))
+      actions.push(
+        btn("Mark Sold", CheckCircle, () => updateListingStatus(id, "SOLD")),
+        <button
+          key="withdraw"
+          type="button"
+          aria-label={translateText("Withdraw Listing")}
+          title={translateText("Withdraw Listing")}
+          onClick={() => setConfirmWithdraw(id)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9E1EA] px-2.5 py-1.5 text-xs text-[#10243E] hover:border-[#1672DC] hover:text-[#1672DC]"
+        >
+          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{translateText("Withdraw Listing")}</span>
+        </button>,
+      )
     }
     actions.push(btn("Timeline", BarChart3, () => setViewTimeline(id)))
     return actions
@@ -1382,6 +1399,45 @@ function SellerWorkspaceContent() {
         />
       )}
       {}
+      {confirmWithdraw && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="withdraw-listing-heading"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !submitting) setConfirmWithdraw(null)
+          }}
+        >
+          <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl">
+            <h2 id="withdraw-listing-heading" className="mb-2 font-semibold text-[#10243E]">
+              {translateText("Withdraw Listing")}
+            </h2>
+            <p className="mb-5 text-sm text-[#66758A]">
+              {translateText("Withdraw this listing from public search?")}
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <button type="button" disabled={submitting} onClick={() => setConfirmWithdraw(null)}
+                className="flex-1 rounded-lg border border-[#D9E1EA] px-3 py-2.5 text-sm font-medium text-[#10243E] hover:bg-slate-50">
+                {translateText("Cancel")}
+              </button>
+              <button type="button" disabled={submitting}
+                className="flex-1 rounded-lg bg-[#1672DC] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#1262BB] disabled:opacity-60"
+                onClick={async () => {
+                  if (submitting) return
+                  setSubmitting(true)
+                  try {
+                    if (await updateListingStatus(confirmWithdraw, "CLOSED")) setConfirmWithdraw(null)
+                  } finally {
+                    setSubmitting(false)
+                  }
+                }}>
+                {translateText("Withdraw Listing")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {confirmDelete && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
