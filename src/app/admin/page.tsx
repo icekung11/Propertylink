@@ -5,7 +5,7 @@ import { usePreferences, useFormatters } from "@/context/PreferencesContext";
 
 // These controls are role-gated again by the API; this only controls visibility.
 /* Queue */ /* Review panel */ /* Warnings */ /* Checklist */ /* Actions */
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   ClipboardList,
@@ -82,6 +82,7 @@ export default function AdminWorkspace() {
     }
   }, [user?.id, canAccess, showToast, refreshKey])
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const reviewPanelRef = useRef<HTMLDivElement>(null)
   const [selectedListing, setSelectedListing] = useState<string | null>(null)
   const [previewImage, setPreviewImage] = useState(0)
   const [rejectReason, setRejectReason] = useState("")
@@ -395,6 +396,9 @@ export default function AdminWorkspace() {
                           key={p.id}
                           onClick={() => {
                             setSelectedListing(p.id)
+                            if (!window.matchMedia("(min-width: 1024px)").matches) {
+                              requestAnimationFrame(() => reviewPanelRef.current?.scrollIntoView({ block: "start" }))
+                            }
                             setShowRejectForm(false)
                             setShowRevisionForm(false)
                           }}
@@ -431,7 +435,7 @@ export default function AdminWorkspace() {
               </div>
 
               {}
-              <div className="min-w-0 lg:col-span-3">
+              <div ref={reviewPanelRef} className="min-w-0 scroll-mt-20 lg:col-span-3">
                 {!selectedProp ? (
                   <div className="bg-white rounded-xl border border-[#D9E1EA] p-12 text-center text-[#66758A]">
                     <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
