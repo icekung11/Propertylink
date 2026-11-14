@@ -368,7 +368,7 @@ export default function PropertyDetail() {
               </div>
 
               {/* Primary CTA: Inquiry */}
-              <button
+              {(!user || user.roles.includes('BUYER')) && <button
                 onClick={() => {
                   if (!user) { setShowLoginModal(true); return; }
                   setShowInquiry(true);
@@ -379,7 +379,7 @@ export default function PropertyDetail() {
                 className="flex items-center justify-center gap-2 w-full py-3 bg-[#1672DC] text-white font-semibold rounded-xl hover:bg-[#125BB8] transition-colors mb-3"
               >
                 <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                {translateText("Contact Seller")}</button>
+                {translateText("Contact Seller")}</button>}
 
               {/* Secondary contact channels */}
               <div className="space-y-2">
@@ -476,7 +476,7 @@ export default function PropertyDetail() {
       )}
 
       {/* Inquiry modal */}
-      {showInquiry && (
+      {showInquiry && user?.roles.includes('BUYER') && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" role="dialog" aria-modal="true" aria-label={translateText("Contact seller")}>
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full">
             <div className="flex items-center justify-between p-5 border-b border-[#D9E1EA]">
