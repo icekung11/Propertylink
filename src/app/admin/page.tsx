@@ -287,7 +287,7 @@ export default function AdminWorkspace() {
         <Sidebar />
       </aside>
 
-      <div className="flex-1 overflow-auto">
+      <div className="min-w-0 flex-1">
         <div className="flex items-center gap-3 p-4 lg:p-6 border-b border-[#D9E1EA] bg-white">
           <button
             onClick={() => setSidebarOpen(true)}
@@ -326,7 +326,7 @@ export default function AdminWorkspace() {
           {tab === "approvals" && (
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
               {}
-              <div className="lg:col-span-2 space-y-3">
+              <div className="min-w-0 lg:col-span-2 space-y-3">
                 <div className="bg-white rounded-xl border border-[#D9E1EA] overflow-hidden">
                   <div className="p-4 border-b border-[#D9E1EA] bg-amber-50">
                     <h2 className="font-semibold text-[#10243E]">
@@ -341,7 +341,7 @@ export default function AdminWorkspace() {
                             placeholder={translateText("Title, reference, seller or location")}
                             className="mt-1 block w-full rounded-lg border border-[#D9E1EA] bg-white px-3 py-2 text-sm" />
                         </label>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           <label className="min-w-0 text-xs font-medium">
                             {translateText("Category")}
                             <select value={publishedCategory} onChange={event => setPublishedCategory(event.target.value)}
@@ -431,7 +431,7 @@ export default function AdminWorkspace() {
               </div>
 
               {}
-              <div className="lg:col-span-3">
+              <div className="min-w-0 lg:col-span-3">
                 {!selectedProp ? (
                   <div className="bg-white rounded-xl border border-[#D9E1EA] p-12 text-center text-[#66758A]">
                     <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -453,7 +453,7 @@ export default function AdminWorkspace() {
 
                     {staleDataWarning && (
                       <div
-                        className="flex items-center justify-between gap-3 px-4 py-3 bg-red-50 border-b border-red-200 text-red-800 text-sm"
+                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-red-50 border-b border-red-200 text-red-800 text-sm"
                         role="alert"
                       >
                         <div className="flex items-center gap-2">
@@ -476,13 +476,13 @@ export default function AdminWorkspace() {
                       </div>
                     )}
 
-                    <div className="p-5 space-y-5">
+                    <div className="min-w-0 p-3 sm:p-5 space-y-5">
                       <NextImage unoptimized width={1200} height={800}
                         src={selectedProp.images[previewImage] || selectedProp.coverImage}
                         alt={selectedProp.title}
-                        className="w-full h-64 sm:h-80 object-contain rounded-xl bg-slate-100"
+                        className="w-full h-48 sm:h-80 object-contain rounded-xl bg-slate-100"
                       />
-                      {selectedProp.images.length > 0 && <div className="flex max-w-full gap-2 overflow-x-auto px-1 py-2" role="group" aria-label={translateText('Listing photos')}>
+                      {selectedProp.images.length > 0 && <div className="flex w-full min-w-0 gap-2 overflow-x-auto overscroll-x-contain px-1 py-2" role="group" aria-label={translateText('Listing photos')}>
                         {selectedProp.images.map((image, index) => <button key={`${image}-${index}`} onClick={() => setPreviewImage(index)} aria-pressed={previewImage === index}
                           aria-label={translateText('View photo {number}', { number: index + 1 })} className={`w-20 shrink-0 overflow-hidden rounded-lg border-2 sm:w-24 ${previewImage === index ? 'border-[#1672DC]' : 'border-transparent'}`}>
                           <NextImage unoptimized width={160} height={120} src={image} alt="" className="aspect-[4/3] w-full object-cover" />
@@ -511,7 +511,7 @@ export default function AdminWorkspace() {
                       <div><h3 className="mb-2 text-sm font-semibold text-[#10243E]">{translateText('Description')}</h3>
                         <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[#66758A]">{selectedProp.description || '—'}</p></div>
 
-                      <dl className="grid grid-cols-2 gap-3 text-sm bg-slate-50 rounded-lg p-3 border border-[#D9E1EA]">
+                      <dl className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 text-sm bg-slate-50 rounded-lg p-3 border border-[#D9E1EA]">
                         <div>
                           <dt className="text-xs text-[#66758A] font-medium">
                             {translateText("Seller")}
@@ -556,7 +556,7 @@ export default function AdminWorkspace() {
                         <h3 className="text-sm font-semibold text-[#10243E] mb-3">
                           {translateText("Required Data Checklist")}
                         </h3>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           {selectedProp.reviewChecklist.map(({ key, label, passed: ok }) => (
                             <div
                               key={key}
@@ -679,7 +679,7 @@ export default function AdminWorkspace() {
                             placeholder={translateText("Provide a clear reason for rejection so the seller can improve their listing...")}
                             className="w-full px-3 py-2 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-[#E5484D] focus:ring-2 focus:ring-red-100 resize-none"
                           />
-                          <div className="flex gap-2 mt-3">
+                          <div className="flex flex-wrap gap-2 mt-3">
                             <button
                               onClick={() => setShowRejectForm(false)}
                               className="flex-1 py-2.5 border border-[#D9E1EA] text-[#10243E] text-sm rounded-xl hover:bg-slate-50"
@@ -719,7 +719,7 @@ export default function AdminWorkspace() {
                             placeholder={translateText("e.g. Please add more interior photos. The price seems unusually high — please add justification in the description.")}
                             className="w-full px-3 py-2 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-50 resize-none"
                           />
-                          <div className="flex gap-2 mt-3">
+                          <div className="flex flex-wrap gap-2 mt-3">
                             <button
                               onClick={() => setShowRevisionForm(false)}
                               className="flex-1 py-2.5 border border-[#D9E1EA] text-[#10243E] text-sm rounded-xl hover:bg-slate-50"
@@ -751,7 +751,7 @@ export default function AdminWorkspace() {
                             placeholder={translateText("Reason for hiding this listing...")}
                             className="w-full px-3 py-2 border border-[#D9E1EA] rounded-lg text-sm focus:outline-none focus:border-[#1672DC] resize-none"
                           />
-                          <div className="flex gap-2 mt-3">
+                          <div className="flex flex-wrap gap-2 mt-3">
                             <button
                               onClick={() => setShowHideConfirm(false)}
                               className="flex-1 py-2.5 border border-[#D9E1EA] text-sm rounded-xl hover:bg-slate-50"
