@@ -44,10 +44,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     const staffRole = ["SELLER", "ADMIN", "OWNER"].find((r) =>
       user.roles.includes(r as never),
     )
-    if (staffRole && pathname === "/") {
-      router.replace(ROLE_ROUTES[staffRole])
-      return
-    }
     const onWorkspace = WORKSPACE_PATHS.some((p) => pathname.startsWith(p))
     const onPublic = PUBLIC_PATHS.some((p) =>
       p === "/" ? pathname === "/" : pathname.startsWith(p),
