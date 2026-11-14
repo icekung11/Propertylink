@@ -361,6 +361,8 @@ Call	โทร
 Link	ลิงก์
 Show phone number	แสดงหมายเลขโทรศัพท์
 Contact phone	เบอร์โทรติดต่อ
+Seller account email	อีเมลบัญชีผู้ขาย
+Seller account phone	เบอร์โทรบัญชีผู้ขาย
 Contact email	อีเมลติดต่อ
 Title	ชื่อประกาศ
 Create Listing	สร้างประกาศ

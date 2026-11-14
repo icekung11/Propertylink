@@ -28,7 +28,12 @@ import { adaptListing } from "../../lib/property-adapter"
 import type { Property } from "../../types"
 import type { ListingReviewCheck } from "@/lib/listing-review-checklist"
 
-type ReviewProperty = Property & { reviewChecklist: ListingReviewCheck[] }
+type ReviewProperty = Property & {
+  reviewChecklist: ListingReviewCheck[]
+  contactPhone?: string
+  accountEmail?: string
+  accountPhone?: string
+}
 
 type Tab = "approvals" | "reports"
 
@@ -43,7 +48,7 @@ const NAV_ITEMS: {
 
 export default function AdminWorkspace() {
   const { translateText } = usePreferences();
-  const { formatPrice, formatDate, formatRelativeTime } = useFormatters();
+  const { formatPrice, formatDate, formatRelativeTime, formatLocation, formatNumber } = useFormatters();
 
   const { user, logout, showToast, setShowLoginModal } = useApp()
   const canAccess = !!user && (user.roles.includes('ADMIN') || user.roles.includes('OWNER'))
@@ -111,6 +116,9 @@ export default function AdminWorkspace() {
         if (!cancelled)
           setPendingListings((data.listings ?? []).map((listing: Record<string, any>) => ({
             ...adaptListing(listing),
+            contactPhone: listing.contactPhone,
+            accountEmail: listing.seller?.email,
+            accountPhone: listing.seller?.phone,
             reviewChecklist: listing.reviewChecklist ?? [],
           })))
       })
@@ -429,12 +437,13 @@ export default function AdminWorkspace() {
                       <NextImage unoptimized width={1200} height={800}
                         src={selectedProp.images[previewImage] || selectedProp.coverImage}
                         alt={selectedProp.title}
-                        className="w-full h-52 object-cover rounded-xl bg-slate-100"
+                        className="w-full h-64 sm:h-80 object-contain rounded-xl bg-slate-100"
                       />
-                      {selectedProp.images.length > 1 && <div className="flex gap-2 overflow-x-auto pb-1" aria-label={translateText('Listing photos')}>
+                      {selectedProp.images.length > 0 && <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="group" aria-label={translateText('Listing photos')}>
                         {selectedProp.images.map((image, index) => <button key={`${image}-${index}`} onClick={() => setPreviewImage(index)} aria-pressed={previewImage === index}
                           aria-label={translateText('View photo {number}', { number: index + 1 })} className={`shrink-0 overflow-hidden rounded-lg border-2 ${previewImage === index ? 'border-[#1672DC]' : 'border-transparent'}`}>
-                          <NextImage unoptimized width={96} height={72} src={image} alt="" className="h-14 w-20 object-cover" />
+                          <NextImage unoptimized width={160} height={120} src={image} alt="" className="aspect-[4/3] w-full object-cover" />
+                          <span className="block bg-slate-50 text-center text-xs">{formatNumber(index + 1)}</span>
                         </button>)}
                       </div>}
                       <div>
@@ -476,26 +485,27 @@ export default function AdminWorkspace() {
                             {selectedProp.submittedAt ? formatDate(selectedProp.submittedAt) : '—'}
                           </dd>
                         </div>
-                        {selectedProp.bedrooms !== undefined && (
-                          <div>
-                            <dt className="text-xs text-[#66758A] font-medium">
-                              {translateText("Bedrooms")}
-                            </dt>
-                            <dd className="font-semibold text-[#10243E]">
-                              {selectedProp.bedrooms}
-                            </dd>
+                        {([
+                          ["Country", formatLocation(selectedProp.location.country)],
+                          ["Province", formatLocation(selectedProp.location.province)],
+                          ["District", formatLocation(selectedProp.location.district)],
+                          ["Subdistrict", formatLocation(selectedProp.location.subdistrict)],
+                          ["Postal Code", selectedProp.location.postalCode],
+                          ["Bedrooms", selectedProp.bedrooms == null ? null : formatNumber(selectedProp.bedrooms)],
+                          ["Bathrooms", selectedProp.bathrooms == null ? null : formatNumber(selectedProp.bathrooms)],
+                          ["Usable Area (m²)", selectedProp.usableArea == null ? null : formatNumber(Number(selectedProp.usableArea))],
+                          ["Land area (sq. wah)", selectedProp.landArea == null ? null : formatNumber(Number(selectedProp.landArea))],
+                          ["Contact phone", selectedProp.contactPhone || selectedProp.accountPhone],
+                          ["Contact email", selectedProp.sellerEmail],
+                          ["LINE ID", selectedProp.sellerLine],
+                          ["Seller account email", selectedProp.accountEmail],
+                          ["Seller account phone", selectedProp.accountPhone],
+                        ] as const).map(([label, value]) => (
+                          <div key={label} className="min-w-0">
+                            <dt className="text-xs font-medium text-[#66758A]">{translateText(label)}</dt>
+                            <dd className="break-words font-semibold text-[#10243E]">{value || "—"}</dd>
                           </div>
-                        )}
-                        {selectedProp.usableArea && (
-                          <div>
-                            <dt className="text-xs text-[#66758A] font-medium">
-                              {translateText("Area")}
-                            </dt>
-                            <dd className="font-semibold text-[#10243E]">
-                              {selectedProp.usableArea} {translateText("m²")}
-                            </dd>
-                          </div>
-                        )}
+                        ))}
                       </dl>
 
                       {}
