@@ -368,9 +368,13 @@ export default function PropertyDetail() {
               </div>
 
               {/* Primary CTA: Inquiry */}
-              {(!user || user.roles.includes('BUYER')) && <button
+              <button
                 onClick={() => {
                   if (!user) { setShowLoginModal(true); return; }
+                  if (!user.roles.includes('BUYER')) {
+                    showToast('Only buyers can send inquiries.', 'error');
+                    return;
+                  }
                   setShowInquiry(true);
                   setInquirySent(false);
                   setInquiryMsg('');
@@ -379,7 +383,7 @@ export default function PropertyDetail() {
                 className="flex items-center justify-center gap-2 w-full py-3 bg-[#1672DC] text-white font-semibold rounded-xl hover:bg-[#125BB8] transition-colors mb-3"
               >
                 <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                {translateText("Contact Seller")}</button>}
+                {translateText("Contact Seller")}</button>
 
               {/* Secondary contact channels */}
               <div className="space-y-2">
