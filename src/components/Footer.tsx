@@ -2,7 +2,7 @@
 import { usePreferences } from "@/context/PreferencesContext";
 import { useApp } from "@/context/AppContext";
 import Link from 'next/link';
-import { Building2 } from 'lucide-react';
+import { Building2, Mail, Phone } from 'lucide-react';
 
 export default function Footer() {
   const { translateText } = usePreferences();
@@ -46,6 +46,17 @@ export default function Footer() {
                 </li>
               ))}
             </ul>
+            <address className="mt-5 space-y-2.5 text-sm not-italic text-slate-300">
+              <p className="text-xs text-slate-400">{translateText("Demo contact details")}</p>
+              <a href="tel:+6620000000" className="flex items-center gap-2 hover:text-white transition-colors">
+                <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>02-000-0000</span>
+              </a>
+              <a href="mailto:contact@propertylink.example" className="flex items-center gap-2 hover:text-white transition-colors">
+                <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="break-all">contact@propertylink.example</span>
+              </a>
+            </address>
           </div>
 
           <div>
