@@ -410,6 +410,11 @@ Draft	ฉบับร่าง
 Pending	รอตรวจสอบ
 Pending Review	รอตรวจสอบ
 Pending review	รอตรวจสอบ
+Search published listings	ค้นหาประกาศที่เผยแพร่
+Title, reference, seller or location	ชื่อประกาศ เลขอ้างอิง ผู้ขาย หรือทำเล
+All categories	ทุกประเภท
+All provinces	ทุกจังหวัด
+No published listings match your search.	ไม่พบประกาศที่เผยแพร่ตรงกับการค้นหา
 Approved	อนุมัติแล้ว
 Rejected	ไม่อนุมัติ
 Revision Required	ต้องแก้ไข

@@ -55,6 +55,9 @@ export default function AdminWorkspace() {
   const router = useRouter()
   const [tab, setTab] = useState<Tab>("approvals")
   const [queueStatus, setQueueStatus] = useState("PENDING")
+  const [publishedSearch, setPublishedSearch] = useState("")
+  const [publishedCategory, setPublishedCategory] = useState("")
+  const [publishedProvince, setPublishedProvince] = useState("")
   const [permissions, setPermissions] = useState<string[]>([])
   const [refreshKey, setRefreshKey] = useState(0)
   const HAS_PERMISSION = {
@@ -134,8 +137,18 @@ export default function AdminWorkspace() {
     }
   }, [refreshKey, queueStatus, user?.id, canAccess])
 
+  const isPublished = queueStatus === "APPROVED"
+  const categories = [...new Set(pendingListings.map(p => p.category))].sort()
+  const provinces = [...new Set(pendingListings.map(p => p.location.province).filter(Boolean))].sort()
+  const query = publishedSearch.trim().toLowerCase()
+  const visibleListings = isPublished ? pendingListings.filter(p =>
+    (!publishedCategory || p.category === publishedCategory) &&
+    (!publishedProvince || p.location.province === publishedProvince) &&
+    [p.title, p.reference, p.sellerName, p.location.displayAddress, formatLocation(p.location.displayAddress)]
+      .some(value => value.toLowerCase().includes(query)),
+  ) : pendingListings
   const selectedProp =
-    pendingListings.find((p) => p.id === selectedListing) ?? null
+    visibleListings.find((p) => p.id === selectedListing) ?? null
   const reviewComplete = !!selectedProp?.reviewChecklist.length && selectedProp.reviewChecklist.every(check => check.passed)
 
   const handleNav = (id: Tab) => {
@@ -319,7 +332,35 @@ export default function AdminWorkspace() {
                     <h2 className="font-semibold text-[#10243E]">
                       {translateText(queueStatus === 'PENDING' ? "Review Queue" : 'Published listings')}</h2>
                     <p className="text-xs text-amber-700 mt-0.5 font-medium">
-                      {translateText(queueStatus === 'PENDING' ? '{count} listings awaiting review' : '{count} published listings', { count: pendingListings.length })}</p>
+                      {translateText(queueStatus === 'PENDING' ? '{count} listings awaiting review' : '{count} published listings', { count: visibleListings.length })}</p>
+                    {isPublished && (
+                      <div className="mt-3 grid gap-2">
+                        <label className="text-xs font-medium">
+                          {translateText("Search published listings")}
+                          <input type="search" value={publishedSearch} onChange={event => setPublishedSearch(event.target.value)}
+                            placeholder={translateText("Title, reference, seller or location")}
+                            className="mt-1 block w-full rounded-lg border border-[#D9E1EA] bg-white px-3 py-2 text-sm" />
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="min-w-0 text-xs font-medium">
+                            {translateText("Category")}
+                            <select value={publishedCategory} onChange={event => setPublishedCategory(event.target.value)}
+                              className="mt-1 block w-full rounded-lg border border-[#D9E1EA] bg-white px-2 py-2 text-sm">
+                              <option value="">{translateText("All categories")}</option>
+                              {categories.map(category => <option key={category} value={category}>{translateText(category)}</option>)}
+                            </select>
+                          </label>
+                          <label className="min-w-0 text-xs font-medium">
+                            {translateText("Province")}
+                            <select value={publishedProvince} onChange={event => setPublishedProvince(event.target.value)}
+                              className="mt-1 block w-full rounded-lg border border-[#D9E1EA] bg-white px-2 py-2 text-sm">
+                              <option value="">{translateText("All provinces")}</option>
+                              {provinces.map(province => <option key={province} value={province}>{formatLocation(province)}</option>)}
+                            </select>
+                          </label>
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <div className="divide-y divide-[#D9E1EA]">
                     {queueLoading ? (
@@ -347,7 +388,9 @@ export default function AdminWorkspace() {
                         </p>
                       </div>
                     ) : (
-                      pendingListings.map((p) => (
+                      visibleListings.length === 0 ? (
+                        <p className="p-4 text-sm text-[#66758A]">{translateText("No published listings match your search.")}</p>
+                      ) : visibleListings.map((p) => (
                         <button
                           key={p.id}
                           onClick={() => {
