@@ -236,7 +236,7 @@ export default function ListingEditor({
             {LISTING_ADDRESS_FIELDS.map(([field, label, maxLength]) => (
               <label key={field} className="block text-sm">
                 {translateText(label)}
-                <input name={field} defaultValue={listing[field] ?? ""} maxLength={maxLength}
+                <input name={field} defaultValue={adaptListing(listing).location[field] ?? ""} maxLength={maxLength}
                   inputMode={field === "postalCode" ? "numeric" : undefined}
                   pattern={field === "postalCode" ? "[0-9]{5}" : undefined}
                   className="w-full block border rounded-lg p-2" />

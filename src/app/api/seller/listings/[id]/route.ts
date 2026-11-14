@@ -6,7 +6,7 @@ import { jsonSafe } from "@/lib/json-safe"
 import { removeStoredImage } from "@/lib/image-storage"
 import { parseListingAddress } from "@/lib/listing-address"
 import { parseListingContact } from "@/lib/listing-contact"
-import { parseListingProvince, resolveListingProvince } from "@/lib/listing-province"
+import { parseListingProvince, resolveListingArea, resolveListingProvince } from "@/lib/listing-province"
 
 export async function GET(
   request: NextRequest,
@@ -132,7 +132,7 @@ export async function PUT(
       if (!item) return null
       if (!["DRAFT", "REVISION_REQUIRED"].includes(item.status))
         throw new Error("LISTING_LOCKED")
-      const data: any = { ...address, ...contact }
+      const data: any = { postalCode: address.postalCode, ...contact }
       for (const key of [
         "title",
         "description",
@@ -144,6 +144,16 @@ export async function PUT(
       if (b.categoryId !== undefined) data.categoryId = BigInt(b.categoryId)
       if (b.locationId !== undefined) data.location_id = BigInt(b.locationId)
       if (province !== undefined) data.location_id = (await resolveListingProvince(tx, province)).id
+      if (address.district !== undefined || address.subdistrict !== undefined || province !== undefined) {
+        const current = await tx.location.findUniqueOrThrow({ where: { id: item.location_id } })
+        const parts = current.name.split(',').map(part => part.trim())
+        const district = (current.location_type === 'district' ? parts[0] : current.location_type === 'subdistrict' && parts.length > 2 ? parts[1] : null)
+        const subdistrict = (current.location_type === 'subdistrict' ? parts[0] : null)
+        data.location_id = (await resolveListingArea(tx, data.location_id ?? item.location_id, {
+          district: address.district === undefined ? district : address.district,
+          subdistrict: address.subdistrict === undefined ? subdistrict : address.subdistrict,
+        })).id
+      }
       if (b.landAreaSqwa !== undefined) data.landAreaSqwa = b.landAreaSqwa
       if (b.usableAreaSqm !== undefined) data.usableAreaSqm = b.usableAreaSqm
       return tx.listing.update({ where: { id, sellerId: user!.userId }, data })

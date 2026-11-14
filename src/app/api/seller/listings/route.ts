@@ -8,7 +8,7 @@ import { jsonSafe } from '@/lib/json-safe';
 import { readPagination } from '@/lib/pagination';
 import { parseListingAddress } from '@/lib/listing-address';
 import { parseListingContact } from '@/lib/listing-contact';
-import { parseListingProvince, resolveListingProvince } from '@/lib/listing-province';
+import { parseListingProvince, resolveListingArea, resolveListingProvince } from '@/lib/listing-province';
 
 export async function POST(request: NextRequest) {
   try {
@@ -62,8 +62,8 @@ export async function POST(request: NextRequest) {
           listingNo,
           sellerId: user!.userId,
           categoryId: BigInt(categoryId),
-          location_id: locId,
-          ...address,
+          location_id: (await resolveListingArea(tx, locId, address)).id,
+          postalCode: address.postalCode,
           ...contact,
           title,
           slug,

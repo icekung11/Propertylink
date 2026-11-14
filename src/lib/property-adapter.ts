@@ -13,7 +13,7 @@ export function adaptListing(row: ApiListing): Property {
   const province = location.province ?? (location.location_type === 'district' || location.location_type === 'subdistrict'
     ? parentNames.at(-1) ?? ''
     : locationName);
-  const district = row.district ?? location.district ?? (location.location_type === 'district' ? areaName : '');
+  const district = row.district ?? location.district ?? (location.location_type === 'district' ? areaName : location.location_type === 'subdistrict' && parentNames.length > 1 ? parentNames[0] : '');
   const subdistrict = row.subdistrict ?? location.subdistrict ?? (location.location_type === 'subdistrict' ? areaName : '');
   const postalCode = row.postalCode ?? location.postalCode ?? location.postal_code ?? '';
   const addressParts = [subdistrict, district, province].filter(Boolean);

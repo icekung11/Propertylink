@@ -8,7 +8,7 @@ import { tryRole } from "@/lib/auth-guard"
 import { publicListing } from "@/lib/public-listing"
 import { parseListingAddress } from "@/lib/listing-address"
 import { parseListingContact } from "@/lib/listing-contact"
-import { parseListingProvince, resolveListingProvince } from "@/lib/listing-province"
+import { parseListingProvince, resolveListingArea, resolveListingProvince } from "@/lib/listing-province"
 import { translatedListingIds } from "@/lib/translated-listing-search"
 import { locationSearchTerms } from "@/lib/location-labels"
 import { translate } from "@/lib/translations"
@@ -129,8 +129,8 @@ export async function POST(request: NextRequest) {
           listingNo,
           sellerId: user!.userId,
           categoryId,
-          location_id: location.id,
-          ...address,
+          location_id: (await resolveListingArea(tx, location.id, address)).id,
+          postalCode: address.postalCode,
           ...contact,
           title,
           slug,
@@ -263,7 +263,7 @@ export async function GET(request: Request) {
       : undefined
     const locationFilter: Prisma.LocationWhereInput | undefined = location
       ? /^\d+$/.test(location)
-        ? { id: BigInt(location) }
+        ? { id: { in: (await prisma.$queryRaw<{ id: bigint }[]>`WITH RECURSIVE area(id) AS (SELECT id FROM locations WHERE id = ${BigInt(location)} UNION SELECT locations.id FROM locations JOIN area ON locations.parent_id = area.id) SELECT id FROM area`).map(row => row.id) } }
         : { OR: locationSearchTerms(location).map(name => ({ name: { contains: name, mode: "insensitive" } })) }
       : undefined
     const matchingTranslations = keyword ? await translatedListingIds(keyword) : []
