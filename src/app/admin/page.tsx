@@ -482,9 +482,9 @@ export default function AdminWorkspace() {
                         alt={selectedProp.title}
                         className="w-full h-64 sm:h-80 object-contain rounded-xl bg-slate-100"
                       />
-                      {selectedProp.images.length > 0 && <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="group" aria-label={translateText('Listing photos')}>
+                      {selectedProp.images.length > 0 && <div className="flex max-w-full gap-2 overflow-x-auto px-1 py-2" role="group" aria-label={translateText('Listing photos')}>
                         {selectedProp.images.map((image, index) => <button key={`${image}-${index}`} onClick={() => setPreviewImage(index)} aria-pressed={previewImage === index}
-                          aria-label={translateText('View photo {number}', { number: index + 1 })} className={`shrink-0 overflow-hidden rounded-lg border-2 ${previewImage === index ? 'border-[#1672DC]' : 'border-transparent'}`}>
+                          aria-label={translateText('View photo {number}', { number: index + 1 })} className={`w-20 shrink-0 overflow-hidden rounded-lg border-2 sm:w-24 ${previewImage === index ? 'border-[#1672DC]' : 'border-transparent'}`}>
                           <NextImage unoptimized width={160} height={120} src={image} alt="" className="aspect-[4/3] w-full object-cover" />
                           <span className="block bg-slate-50 text-center text-xs">{formatNumber(index + 1)}</span>
                         </button>)}
