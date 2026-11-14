@@ -1014,7 +1014,7 @@ function SellerWorkspaceContent() {
       </aside>
 
       {}
-      <div className="flex-1 overflow-auto">
+      <div className="min-w-0 flex-1 overflow-auto">
         <div className="flex items-center gap-3 p-4 lg:p-6 border-b border-[#D9E1EA] bg-white">
           <button
             onClick={() => setSidebarOpen(true)}
@@ -1236,8 +1236,8 @@ function SellerWorkspaceContent() {
               ) : (
                 <div className="bg-white rounded-xl border border-[#D9E1EA] overflow-hidden">
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm" role="table">
-                      <thead>
+                    <table className="block w-full text-sm md:table" role="table">
+                      <thead className="hidden md:table-header-group">
                         <tr className="border-b border-[#D9E1EA] bg-slate-50">
                           <th className="text-left px-4 py-3 text-xs font-semibold text-[#66758A] uppercase tracking-wider">
                             Property
@@ -1245,7 +1245,7 @@ function SellerWorkspaceContent() {
                           <th className="text-left px-4 py-3 text-xs font-semibold text-[#66758A] uppercase tracking-wider hidden md:table-cell">
                             {translateText("Reference")}
                           </th>
-                          <th className="text-left px-4 py-3 text-xs font-semibold text-[#66758A] uppercase tracking-wider hidden sm:table-cell">
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-[#66758A] uppercase tracking-wider hidden md:table-cell">
                             {translateText("Price")}
                           </th>
                           <th className="text-left px-4 py-3 text-xs font-semibold text-[#66758A] uppercase tracking-wider">
@@ -1259,13 +1259,13 @@ function SellerWorkspaceContent() {
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#D9E1EA]">
+                      <tbody className="block divide-y divide-[#D9E1EA] md:table-row-group">
                         {myListings.map((p) => (
                           <tr
                             key={p.id}
-                            className="hover:bg-slate-50 transition-colors"
+                            className="grid min-w-0 gap-2 p-3 hover:bg-slate-50 transition-colors md:table-row md:p-0"
                           >
-                            <td className="px-4 py-3">
+                            <td className="block min-w-0 md:table-cell md:px-4 md:py-3">
                               <div className="flex items-center gap-3">
                                 <NextImage unoptimized width={1200} height={800}
                                   src={p.coverImage}
@@ -1273,14 +1273,14 @@ function SellerWorkspaceContent() {
                                   className="w-12 h-9 rounded-lg object-cover bg-slate-100 shrink-0 hidden sm:block"
                                 />
                                 <div>
-                                  <div className="font-medium text-[#10243E] text-xs truncate max-w-[150px]">
+                                  <div className="font-medium text-[#10243E] text-xs [overflow-wrap:anywhere] md:max-w-[150px] md:truncate">
                                     {p.title}
                                   </div>
                                   <div className="text-xs text-[#66758A]">
                                     {p.category}
                                   </div>
                                   {(p.location.displayAddress || p.location.postalCode) && (
-                                    <div className="max-w-[180px] break-words text-xs text-[#66758A]">
+                                    <div className="[overflow-wrap:anywhere] md:max-w-[180px] text-xs text-[#66758A]">
                                       {[formatLocation(p.location.displayAddress), p.location.postalCode].filter(Boolean).join(" ")}
                                     </div>
                                   )}
@@ -1290,17 +1290,17 @@ function SellerWorkspaceContent() {
                             <td className="px-4 py-3 text-xs text-[#66758A] font-mono hidden md:table-cell">
                               {p.reference}
                             </td>
-                            <td className="px-4 py-3 text-xs font-semibold text-[#1672DC] hidden sm:table-cell">
+                            <td className="block min-w-0 break-words text-xs font-semibold text-[#1672DC] md:table-cell md:px-4 md:py-3">
                               {formatPrice(p.price)}
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="block min-w-0 md:table-cell md:px-4 md:py-3">
                               <StatusBadge status={p.status} />
                             </td>
                             <td className="px-4 py-3 text-xs text-[#66758A] hidden lg:table-cell">
                               {formatDate(p.updatedAt)}
                             </td>
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-1.5 flex-wrap">
+                            <td className="block min-w-0 md:table-cell md:px-4 md:py-3">
+                              <div className="flex flex-wrap items-center gap-2">
                                 {getListingActions(p.status, p.id)}
                               </div>
                             </td>
