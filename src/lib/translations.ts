@@ -730,6 +730,7 @@ Object.assign(THAI_MESSAGES, {
   'ADMIN_PERMISSION_GRANTED': 'เพิ่มสิทธิ์ผู้ดูแลระบบ',
   'ADMIN_PERMISSION_REVOKED': 'ถอนสิทธิ์ผู้ดูแลระบบ',
   'Demo contact details': 'ข้อมูลติดต่อจำลอง',
+  'Approved by {name}': 'อนุมัติโดย {name}',
 });
 const ENGLISH_MESSAGES: Record<string,string> = Object.fromEntries(Object.entries(THAI_MESSAGES).filter(([,th])=>th.length>0).map(([en,th])=>[th,en]));
 Object.assign(ENGLISH_MESSAGES,{

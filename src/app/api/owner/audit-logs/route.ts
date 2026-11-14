@@ -14,14 +14,18 @@ export async function GET(request: NextRequest) {
     const result = await withUserContext(owner!.userId, async tx => {
       const [logs, ownerEvents, moderationEvents] = await Promise.all([
         tx.$queryRaw`
-          SELECT id, actor_user_id, actor_user_email, action, entity_type, entity_id,
+          SELECT id, actor_user_id, actor_user_email, actor_user_name, action, entity_type, entity_id,
             ip_address, user_agent, created_at, details
           FROM (
-            SELECT id::text, actor_user_id, actor_user_email, action, entity_type, entity_id,
-              ip_address, user_agent, created_at, details, id AS audit_order
-            FROM public.audit_logs
+            SELECT a.id::text, a.actor_user_id, a.actor_user_email,
+              NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS actor_user_name,
+              a.action, a.entity_type, a.entity_id,
+              a.ip_address, a.user_agent, a.created_at, a.details, a.id AS audit_order
+            FROM public.audit_logs a
+            LEFT JOIN public.users u ON u.id = a.actor_user_id
             UNION ALL
             SELECT 'moderation:' || m.id, m.admin_id, u.email,
+              NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), ''),
               CASE WHEN m.action = 'SUSPEND' THEN 'HIDE' ELSE m.action END,
               'listings', m.listing_id::text, NULL, NULL, m.created_at,
               jsonb_build_object(

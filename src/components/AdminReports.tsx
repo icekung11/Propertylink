@@ -93,7 +93,8 @@ export default function AdminReports({ refreshKey }: { refreshKey: number }) {
               : <ul className="divide-y divide-[#D9E1EA]">{report.activity.map(row => <li key={row.id} data-admin-report-activity={row.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
                 <div className="min-w-0"><p className="break-words text-sm font-semibold text-[#10243E]">{row.listing.title}</p>
                   <p className="mt-1 text-xs font-mono text-[#66758A]">{row.listing.reference}</p>
-                  <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#66758A]">{row.action === 'APPROVE' && row.reason === 'Approved by admin' ? t('Approved by admin') : row.reason || '—'}</p></div>
+                  {row.action === 'APPROVE' && <p className="mt-2 break-words text-sm text-[#66758A]">{t('Approved by {name}', { name: row.moderatorName || t('Admin') })}</p>}
+                  {!(row.action === 'APPROVE' && (!row.reason || row.reason === 'Approved by admin')) && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#66758A]">{row.reason || '—'}</p>}</div>
                 <div className="shrink-0 sm:text-right"><span className="inline-block rounded-full bg-[#EEF3F9] px-2.5 py-1 text-xs font-medium text-[#102B4B]">{t(ACTION_LABELS[row.action] || row.action)}</span>
                   <time dateTime={row.createdAt} className="mt-2 block text-xs text-[#66758A]">{formatDateTime(row.createdAt)}</time></div>
               </li>)}</ul>}

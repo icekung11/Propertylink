@@ -11,6 +11,7 @@ export interface AdminReport {
   daily: Array<{ date: string; total: number }>;
   activity: Array<{
     id: string; action: string; reason: string | null; createdAt: string;
+    moderatorName: string | null;
     listing: { id: string; title: string; reference: string; status: string };
   }>;
   totalActions: number;

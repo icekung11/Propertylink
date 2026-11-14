@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
         tx.moderation_actions.count({ where }),
         tx.moderation_actions.findMany({ where, orderBy: [{ created_at: 'desc' }, { id: 'desc' }], take: page.limit, skip: page.offset,
           select: { id: true, action: true, moderator_comment: true, created_at: true,
+            users: { select: { firstName: true, lastName: true } },
             listings: { select: { id: true, title: true, listingNo: true, status: true } } } }),
         tx.$queryRaw<Array<{ date: string; total: number }>>`
           SELECT to_char(created_at AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD') AS date, count(*)::int AS total
@@ -43,6 +44,7 @@ export async function GET(request: NextRequest) {
           return { date, total: counts.get(date) ?? 0 };
         }),
         activity: recent.map(row => ({ id: row.id, action: row.action, reason: row.moderator_comment, createdAt: row.created_at,
+          moderatorName: [row.users?.firstName, row.users?.lastName].filter(Boolean).join(' ').trim() || null,
           listing: { id: row.listings.id, title: row.listings.title, reference: row.listings.listingNo, status: row.listings.status } })),
         totalActions, ...page,
       };

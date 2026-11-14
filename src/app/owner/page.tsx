@@ -598,7 +598,8 @@ function OwnerDashboard() {
                       return (
                       <tr key={event.id} className="hover:bg-slate-50">
                         <td className="px-4 py-3 text-xs font-semibold text-[#10243E]">
-                          {event.actor_user_email ??
+                          {event.actor_user_name ??
+                            event.actor_user_email ??
                             event.actor_user_id ??
                             translateText("System")}
                         </td>
@@ -622,7 +623,9 @@ function OwnerDashboard() {
                           {formatDateTime(event.created_at)}
                         </td>
                         <td className="px-4 py-3 text-xs text-[#66758A] max-w-40 truncate">
-                          {event.details?.reason || "—"}
+                          {event.action === "APPROVE" && (!event.details?.reason || event.details.reason === "Approved by admin")
+                            ? translateText("Approved by {name}", { name: event.actor_user_name || event.actor_user_email || translateText("Admin") })
+                            : event.details?.reason || "—"}
                         </td>
                       </tr>
                       )
