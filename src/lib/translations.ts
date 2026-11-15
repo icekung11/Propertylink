@@ -364,6 +364,7 @@ Features & Amenities	สิ่งอำนวยความสะดวก
 Seller Contact	ข้อมูลติดต่อผู้ขาย
 Contact Seller	ติดต่อผู้ขาย
 Only buyers can send inquiries.	เฉพาะบัญชีผู้ซื้อเท่านั้นที่ส่งข้อความสอบถามได้
+Only buyer accounts can reveal seller phone numbers.	เฉพาะบัญชีผู้ซื้อเท่านั้นที่ดูเบอร์โทรของผู้ขายได้
 Contact seller	ติดต่อผู้ขาย
 Contact a Seller	ติดต่อผู้ขาย
 Verified Seller	ผู้ขายที่ยืนยันตัวตนแล้ว
