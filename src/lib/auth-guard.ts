@@ -1,7 +1,6 @@
-import { createHash, createHmac, randomUUID, timingSafeEqual } from 'crypto';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { withUserContext } from '@/lib/db-session';
 
 const SESSION_COOKIE = 'propertylink_session';
 const SESSION_TTL_SECONDS = 30 * 60;
@@ -23,7 +22,6 @@ interface SessionClaims {
   iat: number;
   exp: number;
   iss: 'propertylink';
-  jti?: string;
 }
 
 class AuthConfigurationError extends Error {}
@@ -56,7 +54,6 @@ export function createAuthToken(user: {
     iat: now,
     exp: now + SESSION_TTL_SECONDS,
     iss: 'propertylink',
-    jti: randomUUID(),
   };
   const encodedPayload = base64Url(JSON.stringify(payload));
   const unsigned = `${header}.${encodedPayload}`;
@@ -64,11 +61,10 @@ export function createAuthToken(user: {
   return `${unsigned}.${base64Url(signature)}`;
 }
 
-function parseToken(request: NextRequest, preferCookie = false): (SessionClaims & { fingerprint: string }) | null {
+function parseToken(request: NextRequest): SessionClaims | null {
   const authorization = request.headers.get('authorization');
   const bearer = authorization?.startsWith('Bearer ') ? authorization.slice(7) : undefined;
-  const cookie = request.cookies.get(SESSION_COOKIE)?.value;
-  const token = preferCookie ? cookie || bearer : bearer || cookie;
+  const token = bearer || request.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
   try {
@@ -102,8 +98,7 @@ function parseToken(request: NextRequest, preferCookie = false): (SessionClaims 
       payload.exp - payload.iat > SESSION_TTL_SECONDS
     ) return null;
 
-    const fingerprint = createHash('sha256').update(`${encodedHeader}.${encodedPayload}`).digest('hex');
-    return { ...payload, primaryRole: role, fingerprint };
+    return { ...payload, primaryRole: role };
   } catch (error) {
     if (error instanceof AuthConfigurationError) throw error;
     return null;
@@ -136,18 +131,6 @@ export async function requireAuth(request: NextRequest): Promise<AuthUser> {
     throw NextResponse.json({ error: 'Account role is not configured correctly.' }, { status: 403 });
   }
 
-  const revoked = await withUserContext(user.id, async (tx) =>
-    tx.$queryRaw<Array<{ revoked: boolean }>>`
-      SELECT EXISTS (
-        SELECT 1 FROM public.revoked_login_sessions
-        WHERE user_id = ${user.id}::uuid AND fingerprint = ${claims.fingerprint}
-      ) AS revoked
-    `,
-  );
-  if (revoked[0].revoked) {
-    throw NextResponse.json({ error: 'Session is no longer valid. Please log in again.' }, { status: 401 });
-  }
-
   return {
     userId: user.id,
     email: user.email,
@@ -155,27 +138,6 @@ export async function requireAuth(request: NextRequest): Promise<AuthUser> {
     primaryRole: roles[0],
     tokenVersion: user.token_version,
   };
-}
-
-export async function revokeLoginSession(request: NextRequest) {
-  try {
-    const claims = parseToken(request, true);
-    if (!claims) return null;
-    await withUserContext(claims.userId, async (tx) => {
-      await tx.$executeRaw`
-        DELETE FROM public.revoked_login_sessions
-        WHERE user_id = ${claims.userId}::uuid AND expires_at <= now()
-      `;
-      await tx.$executeRaw`
-        INSERT INTO public.revoked_login_sessions (user_id, fingerprint, expires_at)
-        VALUES (${claims.userId}::uuid, ${claims.fingerprint}, ${new Date(claims.exp * 1000)})
-        ON CONFLICT DO NOTHING
-      `;
-    });
-    return null;
-  } catch (error) {
-    return authError(error, 'Unable to verify the session right now.', 503);
-  }
 }
 
 export async function requireRole(request: NextRequest, allowedRoles: string[]): Promise<AuthUser> {

@@ -30,7 +30,7 @@ interface AppContextValue {
   user: User | null
   login: (user: User) => void
   updateProfileName: (firstName: string, lastName: string) => void
-  logout: () => Promise<boolean>
+  logout: () => void
   favorites: string[]
   toggleFavorite: (propertyId: string) => void
   isFavorite: (propertyId: string) => boolean
@@ -304,6 +304,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [],
   )
 
+  const logout = useCallback(() => {
+    sessionGeneration.current += 1
+    currentUserId.current = undefined
+    notificationRequest.current?.abort()
+    setUser(null)
+    setFavorites([])
+    setNotifications([])
+    setUnreadCount(0)
+    setShowNotifications(false)
+    setInquiries([])
+    void fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined)
+  }, [])
+
   const showToastFn = useCallback(
     (message: string, type: Toast["type"] = "success") => {
       const id = crypto.randomUUID()
@@ -314,27 +327,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [],
   )
-
-  const logout = useCallback(async () => {
-    try {
-      const response = await fetch("/api/auth/logout", { method: "POST" })
-      if (!response.ok) throw new Error("Logout failed")
-    } catch {
-      showToastFn("Unable to sign out. Please try again.", "error")
-      return false
-    }
-
-    sessionGeneration.current += 1
-    currentUserId.current = undefined
-    notificationRequest.current?.abort()
-    setUser(null)
-    setFavorites([])
-    setNotifications([])
-    setUnreadCount(0)
-    setShowNotifications(false)
-    setInquiries([])
-    return true
-  }, [showToastFn])
 
   const toggleFavorite = useCallback(
     async (propertyId: string) => {

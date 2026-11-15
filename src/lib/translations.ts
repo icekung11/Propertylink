@@ -2,8 +2,7 @@ import type { Language } from './preferences';
 
 // Source phrases are stable message keys. Never translate stored listing data,
 // account identities, API values, URLs or role/status codes.
-const phrases = `Unable to sign out. Please try again.	ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง
-Unable to update profile	อัปเดตโปรไฟล์ไม่สำเร็จ
+const phrases = `Unable to update profile	อัปเดตโปรไฟล์ไม่สำเร็จ
 Unable to submit listing	ส่งประกาศไม่สำเร็จ
 Unable to update listing	อัปเดตประกาศไม่สำเร็จ
 Unable to save listing.	บันทึกประกาศไม่สำเร็จ

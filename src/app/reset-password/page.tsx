@@ -61,7 +61,7 @@ export default function ResetPasswordPage() {
               })
               const result = await response.json()
               if (!response.ok) throw new Error(result.error)
-              await logout()
+              logout()
               setToken("")
               setComplete(true)
             } catch (failure) {

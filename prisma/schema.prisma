@@ -49,19 +49,7 @@ model User {
 
   @@index([kyc_status], map: "idx_users_kyc")
   @@index([roleId], map: "idx_users_role")
-  revokedLoginSessions RevokedLoginSession[]
-
   @@map("users")
-}
-
-model RevokedLoginSession {
-  userId      String   @map("user_id") @db.Uuid
-  fingerprint String
-  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([userId, fingerprint])
-  @@map("revoked_login_sessions")
 }
 
 model Category {

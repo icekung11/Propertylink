@@ -26,13 +26,13 @@ async function main() {
   try {
     const [{ tables }] =
       await test.$queryRaw`SELECT count(*)::int AS tables FROM information_schema.tables WHERE table_schema='public' AND table_name <> '_prisma_migrations'`
-    if (tables !== 22) throw new Error("Expected 22 application tables")
+    if (tables !== 21) throw new Error("Expected 21 application tables")
     const [schema] = await test.$queryRaw`
       SELECT to_regclass('public.user_roles') IS NULL AS old_table_removed,
         EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.users'::regclass AND conname = 'fk_users_role') AS role_fk
     `
     if (!schema.old_table_removed || !schema.role_fk) throw new Error("Expected one role foreign key on users")
-    console.log("PASS migration chain replays on an empty database (22 tables, role foreign key on users).")
+    console.log("PASS migration chain replays on an empty database (21 tables, role foreign key on users).")
     const [provincePrivileges] = await test.$queryRaw`SELECT
       has_table_privilege('propertylink_app', 'public.locations', 'INSERT') AS insert_location,
       has_sequence_privilege('propertylink_app', 'public.locations_id_seq', 'USAGE') AS use_location_sequence`
