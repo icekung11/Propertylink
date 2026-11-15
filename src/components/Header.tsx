@@ -212,7 +212,7 @@ export default function Header() {
                       </div>
                       <div className="border-t border-[#D9E1EA] py-1">
                         <button
-                          onClick={() => { logout(); setUserMenuOpen(false); router.push('/'); }}
+                          onClick={async () => { if (await logout()) { setUserMenuOpen(false); router.push('/'); } }}
                           className="w-full flex items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
                         >
                           <LogOut className="w-4 h-4" aria-hidden="true" />
