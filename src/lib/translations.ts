@@ -427,6 +427,7 @@ Listing withdrawn.	ถอนประกาศแล้ว
 Mark Sold	ทำเครื่องหมายว่าขายแล้ว
 Draft	ฉบับร่าง
 Pending	รอตรวจสอบ
+Needs reply	รอตอบกลับ
 Pending Review	รอตรวจสอบ
 Pending review	รอตรวจสอบ
 Search published listings	ค้นหาประกาศที่เผยแพร่
