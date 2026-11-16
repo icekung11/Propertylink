@@ -79,10 +79,6 @@ function PropertyListContent() {
     name: string
     code: string
   }>>([])
-  const [locations, setLocations] = useState<Array<{
-    id: string | number
-    name: string
-  }>>([])
 
   useEffect(() => {
     setPage(1)
@@ -103,7 +99,7 @@ function PropertyListContent() {
         category,
         priceMin,
         priceMax,
-        location,
+        location: location.trim(),
         bedrooms,
       }))
         if (value) query.set(key, value)
@@ -145,17 +141,12 @@ function PropertyListContent() {
   }, [page, keyword, category, priceMin, priceMax, location, bedrooms, sort, loadAttempt])
 
   useEffect(() => {
-    Promise.all([
-      fetch("/api/categories").then(async (response) => {
+    fetch("/api/categories")
+      .then(async (response) => {
         if (!response.ok) throw new Error()
         return response.json()
-      }),
-      fetch("/api/locations").then(async (response) => {
-        if (!response.ok) throw new Error()
-        return response.json()
-      }),
-    ])
-      .then(([categoryData, locationData]) => {
+      })
+      .then((categoryData) => {
         setCategories(
           (
             categoryData.categories ??
@@ -170,19 +161,9 @@ function PropertyListContent() {
             code: row.code,
           })),
         )
-        const uniqueLocations = new Map<string, {
-          id: string | number
-          name: string
-        }>()
-        for (const row of locationData.locations ?? []) {
-          if (!uniqueLocations.has(row.name))
-            uniqueLocations.set(row.name, { id: row.id, name: row.name })
-        }
-        setLocations([...uniqueLocations.values()])
       })
       .catch(() => {
         setCategories([])
-        setLocations([])
       })
   }, [])
 
@@ -298,48 +279,28 @@ function PropertyListContent() {
       <div className="border-t border-[#D9E1EA] pt-4">
         <p className="text-xs font-semibold text-[#66758A] uppercase tracking-wider mb-2.5">
           {translateText("Location")}</p>
-        <div className="space-y-1">
-          <label className="flex items-center gap-2.5 cursor-pointer group py-1">
-            <input
-              type="radio"
-              name="location"
-              value=""
-              checked={location === ""}
-              onChange={() => setLocation("")}
-              className="accent-[#1672DC]"
-            />
-            <span
-              className={`text-sm transition-colors ${
-                location === ""
-                  ? "text-[#1672DC] font-medium"
-                  : "text-[#66758A] group-hover:text-[#10243E]"
-              }`}
+        <label className="block">
+          <span className="sr-only">{translateText("Search locations")}</span>
+          <input
+            type="search"
+            value={location}
+            onChange={(event) => setLocation(event.target.value)}
+            maxLength={200}
+            placeholder={translateText("Search locations")}
+            className="w-full min-w-0 rounded-lg border border-[#D9E1EA] bg-white px-3 py-2 text-sm text-[#10243E]"
+          />
+        </label>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {["", "Bangkok", "Chiang Mai", "Phuket"].map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={location === name}
+              onClick={() => setLocation(name)}
+              className="rounded-lg border border-[#D9E1EA] px-2.5 py-1.5 text-sm text-[#10243E] aria-pressed:border-[#1672DC] aria-pressed:bg-blue-50 aria-pressed:text-[#1672DC]"
             >
-              {translateText("All Locations")}</span>
-          </label>
-          {locations.map((l) => (
-            <label
-              key={l.id}
-              className="flex items-center gap-2.5 cursor-pointer group py-1"
-            >
-              <input
-                type="radio"
-                name="location"
-                value={l.name}
-                checked={location === l.name}
-                onChange={() => setLocation(l.name)}
-                className="accent-[#1672DC]"
-              />
-              <span
-                className={`text-sm transition-colors ${
-                  location === l.name
-                    ? "text-[#1672DC] font-medium"
-                    : "text-[#10243E] group-hover:text-[#1672DC]"
-                }`}
-              >
-                {localizedLocation(l.name, preferences.language)}
-              </span>
-            </label>
+              {name ? localizedLocation(name, preferences.language) : translateText("All Locations")}
+            </button>
           ))}
         </div>
       </div>
