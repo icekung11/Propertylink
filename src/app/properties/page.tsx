@@ -99,7 +99,7 @@ function PropertyListContent() {
         category,
         priceMin,
         priceMax,
-        location: location.trim(),
+        location,
         bedrooms,
       }))
         if (value) query.set(key, value)
@@ -185,7 +185,7 @@ function PropertyListContent() {
   const hasFilters =
     keyword || category || priceMin || priceMax || location || bedrooms
 
-  const FilterPanel = () => (
+  const renderFilters = (panel: string) => (
     <div className="space-y-5">
       {}
       <div>
@@ -279,28 +279,48 @@ function PropertyListContent() {
       <div className="border-t border-[#D9E1EA] pt-4">
         <p className="text-xs font-semibold text-[#66758A] uppercase tracking-wider mb-2.5">
           {translateText("Location")}</p>
-        <label className="block">
-          <span className="sr-only">{translateText("Search locations")}</span>
-          <input
-            type="search"
-            value={location}
-            onChange={(event) => setLocation(event.target.value)}
-            maxLength={200}
-            placeholder={translateText("Search locations")}
-            className="w-full min-w-0 rounded-lg border border-[#D9E1EA] bg-white px-3 py-2 text-sm text-[#10243E]"
-          />
-        </label>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {["", "Bangkok", "Chiang Mai", "Phuket"].map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={location === name}
-              onClick={() => setLocation(name)}
-              className="rounded-lg border border-[#D9E1EA] px-2.5 py-1.5 text-sm text-[#10243E] aria-pressed:border-[#1672DC] aria-pressed:bg-blue-50 aria-pressed:text-[#1672DC]"
+        <div className="space-y-1">
+          <label className="flex items-center gap-2.5 cursor-pointer group py-1">
+            <input
+              type="radio"
+              name={"location-" + panel}
+              value=""
+              checked={location === ""}
+              onChange={() => setLocation("")}
+              className="accent-[#1672DC]"
+            />
+            <span
+              className={`text-sm transition-colors ${
+                location === ""
+                  ? "text-[#1672DC] font-medium"
+                  : "text-[#66758A] group-hover:text-[#10243E]"
+              }`}
             >
-              {name ? localizedLocation(name, preferences.language) : translateText("All Locations")}
-            </button>
+              {translateText("All Locations")}</span>
+          </label>
+          {["Bangkok", "Chiang Mai", "Phuket"].map((name) => (
+            <label
+              key={name}
+              className="flex items-center gap-2.5 cursor-pointer group py-1"
+            >
+              <input
+                type="radio"
+                name={"location-" + panel}
+                value={name}
+                checked={location === name}
+                onChange={() => setLocation(name)}
+                className="accent-[#1672DC]"
+              />
+              <span
+                className={`text-sm transition-colors ${
+                  location === name
+                    ? "text-[#1672DC] font-medium"
+                    : "text-[#10243E] group-hover:text-[#1672DC]"
+                }`}
+              >
+                {localizedLocation(name, preferences.language)}
+              </span>
+            </label>
           ))}
         </div>
       </div>
@@ -459,7 +479,7 @@ function PropertyListContent() {
                   {translateText("Clear all")}</button>
               )}
             </div>
-            <FilterPanel />
+            {renderFilters("desktop")}
           </div>
         </aside>
 
@@ -625,7 +645,7 @@ function PropertyListContent() {
                 <X className="w-5 h-5 text-[#66758A]" />
               </button>
             </div>
-            <FilterPanel />
+            {renderFilters("mobile")}
             <button
               onClick={() => setFilterOpen(false)}
               className="w-full mt-5 py-2.5 bg-[#1672DC] text-white font-semibold rounded-xl"

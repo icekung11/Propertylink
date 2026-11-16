@@ -17,9 +17,15 @@ const THAI_LOCATIONS: Record<string, string> = {
   'Pathum Thani': 'ปทุมธานี',
   Nonthaburi: 'นนทบุรี',
   'Bang Kapi': 'บางกะปิ',
+  'Khlong San': 'คลองสาน',
+  'Khlong Ton Sai': 'คลองต้นไทร',
+  Ongkharak: 'องครักษ์',
+  Klongyai: 'คลองใหญ่',
   Thailand: 'ประเทศไทย',
 };
 const ENGLISH_LOCATIONS = Object.fromEntries(Object.entries(THAI_LOCATIONS).map(([en, th]) => [th, en]));
+const BANGKOK_ALIASES = ['กรุงเทพ', 'กรุงเทพฯ'];
+for (const alias of BANGKOK_ALIASES) ENGLISH_LOCATIONS[alias] = 'Bangkok';
 
 export function localizedLocation(value: string, language: Language): string {
   return value.split(/(,\s*)/).map((part, index) => {
@@ -36,5 +42,6 @@ export function locationSearchTerms(value: string): string[] {
   for (const [english, thai] of Object.entries(THAI_LOCATIONS)) {
     if (english.toLowerCase().includes(needle) || thai.includes(needle)) terms.push(english, thai);
   }
+  if (terms.includes('Bangkok')) terms.push(...BANGKOK_ALIASES);
   return [...new Set(terms)];
 }

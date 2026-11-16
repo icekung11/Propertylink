@@ -549,7 +549,6 @@ Admin management	จัดการผู้ดูแล
 Edit listing	แก้ไขประกาศ
 Optional: Drop a map pin for coordinates	ปักหมุดบนแผนที่เพื่อระบุพิกัด (ไม่บังคับ)
 Bangkok, Chiang Mai...	กรุงเทพฯ เชียงใหม่...
-Search locations	พิมพ์ค้นหาจังหวัด อำเภอ หรือตำบล
 Describe the property...	อธิบายรายละเอียดอสังหาริมทรัพย์...
 e.g. Modern Family House	เช่น บ้านเดี่ยวสำหรับครอบครัว
 Beautiful Thai villa with garden	บ้านพักพร้อมสวนในประเทศไทย
