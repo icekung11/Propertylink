@@ -43,13 +43,16 @@ export default function AdminReports({ refreshKey }: { refreshKey: number }) {
       <div><h2 className="text-xl font-bold text-[#10243E]">{t('Moderation reports')}</h2>
         <p className="mt-1 text-sm text-[#66758A]">{t('Live listing statuses and your moderation activity.')}</p></div>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="sr-only" htmlFor="admin-report-period">{t('Report period')}</label>
-        <select id="admin-report-period" value={days} onChange={event => { setDays(Number(event.target.value)); setPage(1); }} className={button}>
-          {[7, 30, 90].map(value => <option key={value} value={value}>{t('Last {days} days', { days: value })}</option>)}
-        </select>
         <button className={`${button} flex items-center gap-2`} disabled={loading} onClick={() => setReload(value => value + 1)} aria-label={t('Refresh reports')}>
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />{t('Refresh')}</button>
       </div>
+    </div>
+    <div className="flex flex-wrap items-center gap-2">
+      <label className="text-sm font-medium text-[#10243E]" htmlFor="admin-report-period">{t('Report period')}</label>
+      <select id="admin-report-period" value={days} onChange={event => { setDays(Number(event.target.value)); setPage(1); }} className={button}>
+        {[7, 30, 90].map(value => <option key={value} value={value}>{t('Last {days} days', { days: value })}</option>)}
+      </select>
+      <span className="text-sm text-[#66758A]">{t('My moderation activity')}</span>
     </div>
     {error ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">{t('Unable to load moderation reports. Please try again.')}</div>
       : loading || !report ? <div role="status" className="rounded-xl border border-[#D9E1EA] bg-white p-10 text-center text-sm text-[#66758A]">{t('Loading reports...')}</div>
@@ -67,7 +70,7 @@ export default function AdminReports({ refreshKey }: { refreshKey: number }) {
             <div className="rounded-xl border border-[#D9E1EA] bg-white p-5 xl:col-span-1">
               <div className="flex items-center gap-2"><Activity className="h-4 w-4 text-[#1672DC]" /><h3 className="font-semibold text-[#10243E]">{t('My moderation activity')}</h3></div>
               <p className="mt-4 text-3xl font-bold text-[#10243E]" data-admin-report-total>{formatNumber(report.totalActions)}</p>
-              <p className="mt-1 text-xs text-[#66758A]">{t('Actions in the selected period')}</p>
+              <p className="mt-1 text-xs text-[#66758A]">{t('Last {days} days', { days: report.period.days })}</p>
               <dl className="mt-5 space-y-3">{REPORT_ACTIONS.map(action => <div key={action} className="flex items-center justify-between gap-3 text-sm">
                 <dt className="text-[#66758A]">{t(ACTION_LABELS[action])}</dt><dd className="font-semibold tabular-nums text-[#10243E]" data-admin-report-action={action}>{formatNumber(report.actionCounts[action])}</dd>
               </div>)}</dl>
