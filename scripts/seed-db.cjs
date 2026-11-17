@@ -217,7 +217,6 @@ async function main() {
             ),
             location_type: "district",
             name: row.location.displayAddress,
-            postal_code: row.location.postalCode,
           },
           update: {},
         })
@@ -230,6 +229,7 @@ async function main() {
           price: row.price,
           categoryId: categories[code].id,
           location_id: location.id,
+          postalCode: row.location.postalCode || null,
           sellerId: users.get(row.sellerId).id,
           bedrooms: row.bedrooms ?? null,
           bathrooms: row.bathrooms ?? null,

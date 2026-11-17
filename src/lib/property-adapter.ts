@@ -15,7 +15,7 @@ export function adaptListing(row: ApiListing): Property {
     : locationName);
   const district = row.district ?? location.district ?? (location.location_type === 'district' ? areaName : location.location_type === 'subdistrict' && parentNames.length > 1 ? parentNames[0] : '');
   const subdistrict = row.subdistrict ?? location.subdistrict ?? (location.location_type === 'subdistrict' ? areaName : '');
-  const postalCode = row.postalCode ?? location.postalCode ?? location.postal_code ?? '';
+  const postalCode = row.postalCode ?? '';
   const addressParts = [subdistrict, district, province].filter(Boolean);
   const seller = row.seller ?? {};
   return {
