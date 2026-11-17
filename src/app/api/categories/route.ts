@@ -13,7 +13,7 @@ export async function GET() {
     const formatted = categories.map((c) => ({
       ...c,
       id: Number(c.id),
-      parent_id: c.parent_id ? Number(c.parent_id) : null,
+      parent_id: null,
     }));
 
     return NextResponse.json({ categories: formatted });

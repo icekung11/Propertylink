@@ -18,7 +18,6 @@ model User {
   lastName                                 String                   @map("last_name") @db.VarChar(100)
   phone                                    String                   @db.VarChar(20)
   status                                   String                   @default("pending_verification") @db.VarChar(30)
-  email_verified_at                        DateTime?                @db.Timestamptz(6)
   phone_verified_at                        DateTime?                @db.Timestamptz(6)
   kyc_status                               String                   @default("unverified") @db.VarChar(20)
   last_login_at                            DateTime?                @db.Timestamptz(6)
@@ -54,7 +53,6 @@ model User {
 
 model Category {
   id         BigInt    @id @default(autoincrement())
-  parent_id  BigInt?
   code       String    @unique(map: "uq_categories_code") @db.VarChar(50)
   name       String    @db.VarChar(200)
   slug       String    @unique(map: "uq_categories_slug") @db.VarChar(200)
@@ -63,7 +61,6 @@ model Category {
   created_at DateTime  @default(now()) @db.Timestamptz(6)
   listings   Listing[]
 
-  @@index([parent_id], map: "idx_categories_parent")
   @@map("categories")
 }
 
@@ -146,7 +143,6 @@ model ListingImage {
   listingId   String   @map("listing_id") @db.Uuid
   storage_key String   @db.VarChar(500)
   image_url   String   @db.VarChar(500)
-  phash_code  String?  @db.VarChar(16)
   isCover     Boolean  @default(false) @map("is_cover")
   sortOrder   Int      @default(0) @map("sort_order")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)

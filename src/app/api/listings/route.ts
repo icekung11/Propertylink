@@ -321,9 +321,7 @@ export async function GET(request: Request) {
       category: {
         ...listing.category,
         id: Number(listing.category.id),
-        parent_id: listing.category.parent_id
-          ? Number(listing.category.parent_id)
-          : null,
+        parent_id: null,
       },
       locations: {
         ...listing.locations,

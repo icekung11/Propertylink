@@ -11,7 +11,7 @@ export async function GET() {
     const serialized = categories.map((cat) => ({
       ...cat,
       id: Number(cat.id),
-      parent_id: cat.parent_id ? Number(cat.parent_id) : null,
+      parent_id: null,
     }));
 
     return NextResponse.json({
