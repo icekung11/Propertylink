@@ -1198,7 +1198,6 @@ function SellerWorkspaceContent() {
                     },
                     { status: "SOLD", desc: "Property has been sold" },
                     { status: "CLOSED", desc: "Listing closed by seller" },
-                    { status: "EXPIRED", desc: "Listing period has ended" },
                   ].map(({ status, desc }) => (
                     <div
                       key={status}
