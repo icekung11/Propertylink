@@ -16,7 +16,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       const inquiry = await tx.inquiry.findFirst({ where });
       if (!inquiry) return null;
       const dbStatus = status === 'NEW' ? 'PENDING' : status === 'CONTACTED' ? 'REPLIED' : status;
-      return tx.inquiry.update({
+      const updated = await tx.inquiry.update({
         where,
         data: {
           status: dbStatus,
@@ -25,6 +25,17 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           ...(status === 'CONTACTED' ? { replied_at: new Date() } : {}),
         },
       });
+      if (status === 'READ') {
+        await tx.inquiry_messages.updateMany({
+          where: { inquiry_id: id, sender_id: { not: user!.userId }, is_read: false },
+          data: { is_read: true },
+        });
+      }
+      const opening = await tx.inquiry_messages.findUnique({
+        where: { id },
+        select: { message: true },
+      });
+      return { ...updated, message: opening?.message ?? '' };
     });
     return result ? NextResponse.json({ inquiry: result }) : NextResponse.json({ error: 'Inquiry not found.' }, { status: 404 });
   } catch (error) {

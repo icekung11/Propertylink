@@ -119,8 +119,7 @@ model Inquiry {
   listingId                        String             @map("listing_id") @db.Uuid
   buyerId                          String             @map("buyer_id") @db.Uuid
   sellerId                         String             @map("seller_id") @db.Uuid
-  subject                          String?            @db.VarChar(255)
-  message                          String
+  subject                          String?
   status                           String             @default("PENDING") @db.VarChar(20)
   read_at                          DateTime?          @db.Timestamptz(6)
   replied_at                       DateTime?          @db.Timestamptz(6)

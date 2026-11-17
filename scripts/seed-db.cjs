@@ -295,14 +295,16 @@ async function main() {
           })
       }
       for (const row of sample.SAMPLE_INQUIRIES) {
+        const inquiryId = idFor(`inquiry:${row.id}`)
+        const buyerId = users.get(row.buyerId).id
         await tx.inquiry.upsert({
-          where: { id: idFor(`inquiry:${row.id}`) },
+          where: { id: inquiryId },
           create: {
-            id: idFor(`inquiry:${row.id}`),
+            id: inquiryId,
             listingId: idFor(`listing:${row.propertyId}`),
-            buyerId: users.get(row.buyerId).id,
+            buyerId,
             sellerId: users.get(row.sellerId).id,
-            message: row.message,
+            subject: row.message,
             status:
               row.status === "NEW"
                 ? "PENDING"
@@ -310,6 +312,18 @@ async function main() {
                   ? "REPLIED"
                   : row.status,
             createdAt: new Date(row.createdAt),
+          },
+          update: {},
+        })
+        await tx.inquiry_messages.upsert({
+          where: { id: inquiryId },
+          create: {
+            id: inquiryId,
+            inquiry_id: inquiryId,
+            sender_id: buyerId,
+            message: row.message,
+            created_at: new Date(row.createdAt),
+            is_read: ['READ', 'CONTACTED', 'REPLIED'].includes(row.status),
           },
           update: {},
         })
