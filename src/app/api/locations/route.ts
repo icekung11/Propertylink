@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { describeListingLocations } from '@/lib/listing-location-read';
 import { prisma } from '@/lib/prisma';
 import { handleDatabaseError } from '@/lib/db-errors';
 
@@ -9,7 +10,8 @@ export async function GET() {
       orderBy: { id: 'asc' },
     });
 
-    const formatted = locations.map((l) => ({
+    const labeled = await describeListingLocations(prisma, locations.map(locations => ({ locations })));
+    const formatted = labeled.map(({ locations: l }) => ({
       ...l,
       id: Number(l.id),
       parentId: l.parentId ? Number(l.parentId) : null,

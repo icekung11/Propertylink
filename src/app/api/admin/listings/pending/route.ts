@@ -1,3 +1,4 @@
+import { describeListingLocations } from "@/lib/listing-location-read"
 import { NextRequest, NextResponse } from "next/server"
 import { tryRole } from "@/lib/auth-guard"
 import { withUserContext } from "@/lib/db-session"
@@ -11,8 +12,7 @@ export async function GET(request: NextRequest) {
     const status = request.nextUrl.searchParams.get("status") || "PENDING"
     if (!["PENDING", "APPROVED"].includes(status))
       return NextResponse.json({ error: "Invalid status." }, { status: 400 })
-    const listings = await withUserContext(admin!.userId, (tx) =>
-      tx.listing.findMany({
+    const listings = await withUserContext(admin!.userId, async (tx) => describeListingLocations(tx, await tx.listing.findMany({
         where: { status },
         include: {
           seller: {
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
           images: { orderBy: { sortOrder: "asc" } },
         },
         orderBy: { submitted_at: "asc" },
-      }),
+      })),
     )
     const formatted = listings.map((listing) => ({
       ...listing,

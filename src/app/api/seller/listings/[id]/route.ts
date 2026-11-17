@@ -1,3 +1,4 @@
+import { describeListingLocations } from "@/lib/listing-location-read"
 import { NextRequest, NextResponse } from "next/server"
 import { tryRole } from "@/lib/auth-guard"
 import { withUserContext } from "@/lib/db-session"
@@ -18,8 +19,8 @@ export async function GET(
   if (!/^[a-f0-9-]{36}$/i.test(id))
     return NextResponse.json({ error: "Invalid listing ID" }, { status: 400 })
   try {
-    const listing = await withUserContext(user!.userId, (tx) =>
-      tx.listing.findFirst({
+    const listing = await withUserContext(user!.userId, async (tx) => {
+      const row = await tx.listing.findFirst({
         where: { id, sellerId: user!.userId },
         include: {
           images: { orderBy: { sortOrder: "asc" } },
@@ -27,8 +28,9 @@ export async function GET(
           locations: true,
           listing_status_history: { orderBy: { created_at: "asc" } },
         },
-      }),
-    )
+      })
+      return row ? (await describeListingLocations(tx, [row]))[0] : null
+    })
     return listing
       ? NextResponse.json(jsonSafe({ listing }))
       : NextResponse.json({ error: "Listing not found" }, { status: 404 })
@@ -146,7 +148,8 @@ export async function PUT(
       if (province !== undefined) data.location_id = (await resolveListingProvince(tx, province)).id
       if (address.district !== undefined || address.subdistrict !== undefined || province !== undefined) {
         const current = await tx.location.findUniqueOrThrow({ where: { id: item.location_id } })
-        const parts = current.name.split(',').map(part => part.trim())
+        const [formatted] = await describeListingLocations(tx, [{ locations: current }])
+        const parts = formatted.locations.name.split(',').map(part => part.trim())
         const district = (current.location_type === 'district' ? parts[0] : current.location_type === 'subdistrict' && parts.length > 2 ? parts[1] : null)
         const subdistrict = (current.location_type === 'subdistrict' ? parts[0] : null)
         data.location_id = (await resolveListingArea(tx, data.location_id ?? item.location_id, {

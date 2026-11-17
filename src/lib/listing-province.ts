@@ -37,23 +37,25 @@ export async function resolveListingArea(
   const base = await tx.location.findUniqueOrThrow({ where: { id: baseId } })
   if (address.district === undefined && address.subdistrict === undefined) return base
 
-  const parts = base.name.split(",").map(part => part.trim())
-  const province = base.location_type === "province" ? base : await resolveListingProvince(tx, parts.at(-1) ?? base.name)
-  const provinceName = base.location_type === "province" ? base.name : parts.at(-1) ?? base.name
+  const parent = base.parentId === null ? null : await tx.location.findUnique({ where: { id: base.parentId } })
+  const grandparent = parent?.parentId == null ? null : await tx.location.findUnique({ where: { id: parent.parentId } })
+  const linkedProvince = [base, parent, grandparent].find(row => row?.location_type === "province")
+  const provinceName = linkedProvince?.name ?? base.name.split(",").at(-1)!.trim()
+  const province = linkedProvince ?? await resolveListingProvince(tx, provinceName)
 
-  async function resolveChild(parentId: bigint, type: "district" | "subdistrict", name: string) {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'listing-area:' + parentId + ':' + type + ':' + name.toLowerCase()}, 0))::text`
+  async function resolveChild(parentId: bigint, type: "district" | "subdistrict", name: string, legacyName: string) {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'listing-area:' + parentId + ':' + type + ':' + legacyName.toLowerCase()}, 0))::text`
     const existing = await tx.location.findFirst({
-      where: { parentId, location_type: type, name: { equals: name, mode: "insensitive" } },
+      where: { parentId, location_type: type, OR: [name, legacyName].map(value => ({ name: { equals: value, mode: "insensitive" } })) },
       orderBy: { id: "asc" },
     })
     return existing ?? tx.location.create({ data: { parentId, location_type: type, name } })
   }
 
   const district = address.district
-    ? await resolveChild(province.id, "district", [address.district, provinceName].join(", "))
+    ? await resolveChild(province.id, "district", address.district, [address.district, provinceName].join(", "))
     : province
   return address.subdistrict
-    ? resolveChild(district.id, "subdistrict", [address.subdistrict, address.district, provinceName].filter(Boolean).join(", "))
+    ? resolveChild(district.id, "subdistrict", address.subdistrict, [address.subdistrict, address.district, provinceName].filter(Boolean).join(", "))
     : district
 }

@@ -1,3 +1,4 @@
+import { describeListingLocations } from "@/lib/listing-location-read"
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { handleDatabaseError } from '@/lib/db-errors';
@@ -102,6 +103,6 @@ export async function GET(request: NextRequest) {
   if (!page) return NextResponse.json({ error: 'limit must be an integer 1-100 and offset a non-negative integer.' }, { status: 400 });
   const { searchParams } = new URL(request.url); const take = page.limit; const skip = page.offset;
   const status = searchParams.get('status');
-  const listings = await withUserContext(user!.userId, tx => tx.listing.findMany({ where: { sellerId: user!.userId, ...(status ? { status } : {}) }, include: { images: { orderBy: { sortOrder: 'asc' } }, category: true, locations: true }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], take, skip }));
+  const listings = await withUserContext(user!.userId, async tx => describeListingLocations(tx, await tx.listing.findMany({ where: { sellerId: user!.userId, ...(status ? { status } : {}) }, include: { images: { orderBy: { sortOrder: 'asc' } }, category: true, locations: true }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], take, skip })));
   return NextResponse.json(jsonSafe({ listings, limit: take, offset: skip }));
 }

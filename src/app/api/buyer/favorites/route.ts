@@ -1,3 +1,4 @@
+import { describeListingLocations } from "@/lib/listing-location-read"
 import { NextRequest, NextResponse } from 'next/server';
 import { tryRole } from '@/lib/auth-guard';
 import { withUserContext } from '@/lib/db-session';
@@ -14,12 +15,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'limit must be 1-100 and offset must be a non-negative integer.' }, { status: 400 });
   }
 
-  const rows = await withUserContext(user!.userId, (tx) => tx.favorite.findMany({
-    where: { userId: user!.userId, listing: { status: 'APPROVED' } },
-    include: { listing: { include: { images: { orderBy: { sortOrder: 'asc' } }, category: true, locations: true } } },
-    orderBy: [{ createdAt: 'desc' }, { listingId: 'desc' }],
-    take: limit,
-    skip: offset,
-  }));
-  return NextResponse.json(jsonSafe({ favorites: rows.map((row) => publicListing(row.listing)), limit, offset }));
+  const listings = await withUserContext(user!.userId, async (tx) => {
+    const rows = await tx.favorite.findMany({
+      where: { userId: user!.userId, listing: { status: 'APPROVED' } },
+      include: { listing: { include: { images: { orderBy: { sortOrder: 'asc' } }, category: true, locations: true } } },
+      orderBy: [{ createdAt: 'desc' }, { listingId: 'desc' }],
+      take: limit,
+      skip: offset,
+    });
+    return describeListingLocations(tx, rows.map(row => row.listing));
+  });
+  return NextResponse.json(jsonSafe({ favorites: listings.map(publicListing), limit, offset }));
 }

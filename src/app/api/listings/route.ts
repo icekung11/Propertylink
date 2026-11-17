@@ -1,3 +1,4 @@
+import { describeListingLocations } from "@/lib/listing-location-read"
 import { randomBytes } from "crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
@@ -261,12 +262,42 @@ export async function GET(request: Request) {
             ],
           }
       : undefined
+    async function searchLocationIds(value: string) {
+      const matches = locationSearchTerms(value).map(term =>
+        Prisma.sql`strpos(lower(label), lower(${term})) > 0`,
+      )
+      const rows = await prisma.$queryRaw<{ id: bigint }[]>`
+        WITH RECURSIVE labels AS (
+          SELECT leaf.id,
+            CASE
+              WHEN strpos(leaf.name, ',') > 0 THEN leaf.name
+              WHEN leaf.location_type = 'subdistrict' AND parent.location_type = 'district'
+                THEN concat_ws(', ', leaf.name, parent.name,
+                  CASE WHEN strpos(parent.name, ',') = 0 AND grandparent.location_type = 'province'
+                    THEN grandparent.name END)
+              WHEN leaf.location_type IN ('district', 'subdistrict') AND parent.location_type = 'province'
+                THEN concat_ws(', ', leaf.name, parent.name)
+              ELSE leaf.name
+            END AS label
+          FROM locations leaf
+          LEFT JOIN locations parent ON parent.id = leaf.parent_id
+          LEFT JOIN locations grandparent ON grandparent.id = parent.parent_id
+        ), area(id) AS (
+          SELECT id FROM labels WHERE ${Prisma.join(matches, " OR ")}
+          UNION
+          SELECT locations.id FROM locations JOIN area ON locations.parent_id = area.id
+        )
+        SELECT id FROM area
+      `
+      return rows.map(row => row.id)
+    }
     const locationFilter: Prisma.LocationWhereInput | undefined = location
       ? /^\d+$/.test(location)
         ? { id: { in: (await prisma.$queryRaw<{ id: bigint }[]>`WITH RECURSIVE area(id) AS (SELECT id FROM locations WHERE id = ${BigInt(location)} UNION SELECT locations.id FROM locations JOIN area ON locations.parent_id = area.id) SELECT id FROM area`).map(row => row.id) } }
-        : { OR: locationSearchTerms(location).map(name => ({ name: { contains: name, mode: "insensitive" } })) }
+        : { id: { in: await searchLocationIds(location) } }
       : undefined
     const matchingTranslations = keyword ? await translatedListingIds(keyword) : []
+    const matchingLocations = keyword ? await searchLocationIds(keyword) : []
     const where: Prisma.ListingWhereInput = {
       status: "APPROVED",
       ...(keyword
@@ -275,7 +306,7 @@ export async function GET(request: Request) {
               { title: { contains: keyword, mode: "insensitive" } },
               { description: { contains: keyword, mode: "insensitive" } },
               {
-                locations: { OR: locationSearchTerms(keyword).map(name => ({ name: { contains: name, mode: "insensitive" } })) },
+                locations: { id: { in: matchingLocations } },
               },
               { id: { in: matchingTranslations } },
             ],
@@ -314,7 +345,7 @@ export async function GET(request: Request) {
       prisma.listing.count({ where }),
     ])
 
-    const formatted = listings.map((listing) => ({
+    const formatted = (await describeListingLocations(prisma, listings)).map((listing) => ({
       ...publicListing(listing),
       categoryId: Number(listing.categoryId),
       location_id: Number(listing.location_id),

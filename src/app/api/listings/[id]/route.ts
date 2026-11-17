@@ -1,3 +1,4 @@
+import { describeListingLocations } from "@/lib/listing-location-read"
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { handleDatabaseError } from '@/lib/db-errors';
@@ -15,6 +16,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       include: { seller: { select: { id: true, firstName: true, lastName: true } }, category: true, locations: true, images: { orderBy: { sortOrder: 'asc' } } },
     });
     if (!listing) return NextResponse.json({ error: 'Listing not found' }, { status: 404 });
-    return NextResponse.json(jsonSafe({ listing: publicListing(listing) }));
+    const [formatted] = await describeListingLocations(prisma, [listing]);
+    return NextResponse.json(jsonSafe({ listing: publicListing(formatted) }));
   } catch (error) { return handleDatabaseError(error); }
 }
