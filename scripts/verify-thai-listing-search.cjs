@@ -16,6 +16,19 @@ async function main() {
   const row = fixture.listing;
   const thai = await search({ keyword: row.contentTranslations.th.title });
   check('Search matches the Thai title shown on listing cards', thai.listings.some(item => item.id === row.id));
+  const alias = await search({ q: row.contentTranslations.th.title });
+  check('q searches the same translated content as keyword', alias.total === thai.total && alias.listings.some(item => item.id === row.id));
+  const missing = 'unmatched-search-' + row.id;
+  check('Unmatched q returns no listings', (await search({ q: missing })).total === 0);
+  for (const parameter of ['q', 'keyword']) {
+    for (const value of ["' OR '1'='1", "' OR '1'='2"]) {
+      const result = await search({ [parameter]: value });
+      check(`${parameter} treats ${value} as literal search text`, result.total === 0 && result.listings.length === 0);
+    }
+  }
+  check('Explicit keyword takes precedence over q', (await search({ keyword: missing, q: row.contentTranslations.th.title })).total === 0);
+  const oversized = await fetch(base + '/api/listings?' + new URLSearchParams({ q: 'x'.repeat(121) }));
+  check('q uses the same search length validation', oversized.status === 400);
   const description = await search({ keyword: 'บ้านสำหรับทดสอบ มี 3 ห้องนอน' });
   check('Search matches stored Thai descriptions', description.listings.some(item => item.id === row.id));
   const english = await search({ keyword: 'TRANSLATION FIXTURE HOUSE 1' });

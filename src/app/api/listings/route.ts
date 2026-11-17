@@ -189,7 +189,7 @@ export async function GET(request: Request) {
     const offset = offsetValue === null ? 0 : Number(offsetValue)
     const minPrice = parseAmount("priceMin")
     const maxPrice = parseAmount("priceMax")
-    const keyword = searchParams.get("keyword")?.trim()
+    const keyword = (searchParams.get("keyword") ?? searchParams.get("q"))?.trim()
     const category = searchParams.get("category")?.trim()
     const location = searchParams.get("location")?.trim()
     const sort = searchParams.get("sort") || "newest"
