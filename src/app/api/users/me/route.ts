@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { tryAuth } from '@/lib/auth-guard';
+import { authCookieOptions, tryAuth } from '@/lib/auth-guard';
 import { withUserContext } from '@/lib/db-session';
 
 export async function GET(request: NextRequest) {
@@ -35,7 +35,28 @@ export async function PUT(request: NextRequest) {
   } catch { return NextResponse.json({ error: 'Unable to update profile' }, { status: 400 }); }
 }
 export async function DELETE(request: NextRequest) {
-  const [user, error] = await tryAuth(request); if (error) return error;
-  await withUserContext(user!.userId, tx => tx.user.update({ where: { id: user!.userId }, data: { deleted_at: new Date(), status: 'inactive', token_version: { increment: 1 } } }));
-  return NextResponse.json({ message: 'Account deactivated' });
+  const [user, error] = await tryAuth(request);
+  if (error) return error;
+  const { userId, tokenVersion } = user!;
+  try {
+    const closed = await withUserContext(userId, async tx => {
+      const now = new Date();
+      const account = await tx.user.updateMany({
+        where: { id: userId, status: 'active', deleted_at: null, token_version: tokenVersion },
+        data: { deleted_at: now, status: 'inactive', token_version: { increment: 1 } },
+      });
+      if (!account.count) return false;
+      await tx.listing.updateMany({
+        where: { sellerId: userId, status: { in: ['APPROVED', 'PENDING'] } },
+        data: { status: 'CLOSED', closed_at: now },
+      });
+      return true;
+    });
+    if (!closed) return NextResponse.json({ error: 'Unable to close account.' }, { status: 409 });
+    const response = NextResponse.json({ message: 'Account deactivated' });
+    response.cookies.set('propertylink_session', '', { ...authCookieOptions(), maxAge: 0 });
+    return response;
+  } catch {
+    return NextResponse.json({ error: 'Unable to close account.' }, { status: 500 });
+  }
 }

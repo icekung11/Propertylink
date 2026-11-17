@@ -2,7 +2,14 @@ import type { Language } from './preferences';
 
 // Source phrases are stable message keys. Never translate stored listing data,
 // account identities, API values, URLs or role/status codes.
-const phrases = `Unable to update profile	อัปเดตโปรไฟล์ไม่สำเร็จ
+const phrases = `Close account	ปิดบัญชี
+Closing account…	กำลังปิดบัญชี…
+Account closed.	ปิดบัญชีแล้ว
+Unable to close account.	ปิดบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง
+Closing your account prevents sign-in and ends all existing sessions.	เมื่อปิดบัญชีแล้ว คุณจะเข้าสู่ระบบไม่ได้และระบบจะยุติเซสชันทุกเครื่อง
+Close your account and sign out on all devices?	ยืนยันการปิดบัญชีและออกจากระบบทุกเครื่องหรือไม่
+Close your account and withdraw your published and pending listings?	ยืนยันการปิดบัญชี ออกจากระบบทุกเครื่อง และถอนประกาศที่เผยแพร่หรือรอตรวจสอบหรือไม่
+Unable to update profile	อัปเดตโปรไฟล์ไม่สำเร็จ
 Unable to submit listing	ส่งประกาศไม่สำเร็จ
 Unable to update listing	อัปเดตประกาศไม่สำเร็จ
 Unable to save listing.	บันทึกประกาศไม่สำเร็จ
