@@ -18,8 +18,7 @@ export async function GET(request: NextRequest) {
   if (!page) return NextResponse.json({ error: 'limit must be 1-100 and offset must be a non-negative integer.' }, { status: 400 });
 
   try {
-    const inquiries = await withUserContext(user!.userId, async (tx) => {
-      const threads = await tx.inquiry.findMany({
+    const threads = await withUserContext(user!.userId, (tx) => tx.inquiry.findMany({
       where: { OR: [{ buyerId: user!.userId }, { sellerId: user!.userId }] },
       include: {
         listings: { select: { id: true, title: true, slug: true, images: { orderBy: { sortOrder: 'asc' }, take: 1 } } },
@@ -34,17 +33,8 @@ export async function GET(request: NextRequest) {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: page.limit,
       skip: page.offset,
-      });
-      const openingMessages = await tx.inquiry_messages.findMany({
-        where: {
-          id: { in: threads.map(thread => thread.id) },
-          inquiries: { OR: [{ buyerId: user!.userId }, { sellerId: user!.userId }] },
-        },
-        select: { id: true, message: true },
-      });
-      const previews = new Map(openingMessages.map(row => [row.id, row.message]));
-      return threads.map(thread => ({ ...thread, message: previews.get(thread.id) ?? '' }));
-    });
+    }));
+    const inquiries = threads.map(thread => ({ ...thread, message: thread.subject ?? '' }));
     return NextResponse.json({ inquiries, ...page });
   } catch (error) {
     return handleDatabaseError(error);
@@ -74,9 +64,6 @@ export async function POST(request: NextRequest) {
           sellerId: listing.sellerId,
           subject: message,
         },
-      });
-      await tx.inquiry_messages.create({
-        data: { id: thread.id, inquiry_id: thread.id, sender_id: thread.buyerId, message, created_at: thread.createdAt },
       });
       return { ...thread, message };
     });

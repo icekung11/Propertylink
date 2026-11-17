@@ -315,18 +315,6 @@ async function main() {
           },
           update: {},
         })
-        await tx.inquiry_messages.upsert({
-          where: { id: inquiryId },
-          create: {
-            id: inquiryId,
-            inquiry_id: inquiryId,
-            sender_id: buyerId,
-            message: row.message,
-            created_at: new Date(row.createdAt),
-            is_read: ['READ', 'CONTACTED', 'REPLIED'].includes(row.status),
-          },
-          update: {},
-        })
       }
       let notificationCount = 0
       for (const row of sample.SAMPLE_NOTIFICATIONS) {

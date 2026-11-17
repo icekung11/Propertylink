@@ -31,11 +31,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           data: { is_read: true },
         });
       }
-      const opening = await tx.inquiry_messages.findUnique({
-        where: { id },
-        select: { message: true },
-      });
-      return { ...updated, message: opening?.message ?? '' };
+      return { ...updated, message: updated.subject ?? '' };
     });
     return result ? NextResponse.json({ inquiry: result }) : NextResponse.json({ error: 'Inquiry not found.' }, { status: 404 });
   } catch (error) {

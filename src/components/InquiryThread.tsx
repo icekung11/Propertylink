@@ -31,6 +31,10 @@ export default function InquiryThread({ inquiry, isSeller, closed }: { inquiry: 
 
   return <div className="space-y-3 pt-2">
     <button type="button" disabled={loading || sending} onClick={() => setRevision(value => value + 1)} className="text-sm text-[#1672DC] underline disabled:opacity-50">{t('Refresh messages')}</button>
+    <div className="rounded-xl bg-[#F5F8FC] p-3 text-sm">
+      <p className="whitespace-pre-wrap break-words">{inquiry.message}</p>
+      <p className="mt-1 text-xs text-[#66758A]">{inquiry.buyerName} · {formatDate(inquiry.createdAt)}</p>
+    </div>
     {loading && <p role="status" className="text-sm">{t('Loading messages…')}</p>}
     {messages.map(message => <div key={message.id} className={`rounded-xl p-3 text-sm ${message.sender_id === user?.id ? 'bg-blue-50' : 'bg-[#F5F8FC]'}`}>
       <p className="whitespace-pre-wrap break-words">{message.message}</p>
