@@ -11,8 +11,10 @@ export async function GET() {
     });
 
     const labeled = await describeListingLocations(prisma, locations.map(locations => ({ locations })));
-    const formatted = labeled.map(({ locations: l }) => ({
+    const formatted = labeled.map(({ locations: l }, index) => ({
       ...l,
+      name: l.location_type === "subdistrict" ? locations[index].name : l.name,
+      displayName: l.name,
       id: Number(l.id),
       parentId: l.parentId ? Number(l.parentId) : null,
     }));

@@ -49,8 +49,7 @@ export async function resolveListingArea(
       where: { parentId, location_type: type, OR: [name, legacyName].map(value => ({ name: { equals: value, mode: "insensitive" } })) },
       orderBy: { id: "asc" },
     })
-    const storedName = type === "subdistrict" ? legacyName : name
-    return existing ?? tx.location.create({ data: { parentId, location_type: type, name: storedName } })
+    return existing ?? tx.location.create({ data: { parentId, location_type: type, name } })
   }
 
   const district = address.district
