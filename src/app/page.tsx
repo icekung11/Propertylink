@@ -103,6 +103,30 @@ export default function Home() {
       .finally(() => setFeaturedLoading(false))
   }, [])
 
+  useEffect(() => {
+    if (featuredLoading) return
+
+    let frame = 0
+    const focusAbout = () => {
+      cancelAnimationFrame(frame)
+      if (window.location.hash !== '#about') return
+
+      frame = requestAnimationFrame(() => {
+        if (window.location.hash !== '#about') return
+        const about = aboutRef.current
+        about?.scrollIntoView({ block: 'start' })
+        about?.focus({ preventScroll: true })
+      })
+    }
+
+    focusAbout()
+    window.addEventListener('hashchange', focusAbout)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('hashchange', focusAbout)
+    }
+  }, [featuredLoading])
+
   const handleSearch = () => {
     const params = new URLSearchParams()
     if (searchCategory) params.set("category", searchCategory)
@@ -341,7 +365,8 @@ export default function Home() {
         id="about"
         ref={aboutRef}
         data-motion-visible={aboutVisible}
-        className="bg-white py-16"
+        tabIndex={-1}
+        className="scroll-mt-24 bg-white py-16 focus:outline-none"
         aria-label={translateText("About PropertyLink")}
       >
         <div className="max-w-[1280px] mx-auto px-6 md:px-8">
