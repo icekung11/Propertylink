@@ -118,6 +118,7 @@ European Central Bank	ธนาคารกลางยุโรป
 Loading settings…	กำลังโหลดการตั้งค่า…
 Retry	ลองใหม่
 Sign In Required	กรุณาเข้าสู่ระบบ
+Workspace access restricted	บัญชีของคุณไม่มีสิทธิ์เข้าถึงหน้านี้
 Please sign in to view your settings.	กรุณาเข้าสู่ระบบเพื่อดูการตั้งค่า
 Please sign in to view your account details.	กรุณาเข้าสู่ระบบเพื่อดูรายละเอียดบัญชี
 Please sign in to access your buyer workspace.	กรุณาเข้าสู่ระบบเพื่อใช้งานพื้นที่ผู้ซื้อ
