@@ -186,6 +186,7 @@ body {
 .motion-opening { display: none; }
 .motion-home { overflow-x: clip; }
 .motion-home:has(#about:target) .motion-opening { display: none; }
+#about:focus-visible { outline: none; }
 
 .motion-loading-card {
   position: relative;
