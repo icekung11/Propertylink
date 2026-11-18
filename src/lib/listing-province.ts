@@ -1,6 +1,10 @@
 import type { Prisma } from "@prisma/client"
 import { locationNameVariants } from "./location-labels"
 
+function distinctEnglishName(name: string, english: string | null) {
+  return english?.trim().toLowerCase() === name.trim().toLowerCase() ? null : english
+}
+
 export function parseListingProvince(value: unknown): string | null {
   if (typeof value !== "string") return null
   const province = value.trim()
@@ -23,7 +27,7 @@ export async function resolveListingProvince(tx: Prisma.TransactionClient, provi
     select: { id: true },
   })
   return existing ?? tx.location.create({
-    data: { name: province, name_en: english, location_type: "province" },
+    data: { name: province, name_en: distinctEnglishName(province, english), location_type: "province" },
     select: { id: true },
   })
 }
@@ -58,7 +62,9 @@ export async function resolveListingArea(
       },
       orderBy: { id: "asc" },
     })
-    return existing ?? tx.location.create({ data: { parentId, location_type: type, name, name_en: english } })
+    return existing ?? tx.location.create({
+      data: { parentId, location_type: type, name, name_en: distinctEnglishName(name, english) },
+    })
   }
 
   const district = address.district
