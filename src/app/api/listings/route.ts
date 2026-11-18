@@ -262,7 +262,8 @@ export async function GET(request: Request) {
             ],
           }
       : undefined
-    async function searchLocationIds(value: string) {
+    async function searchLocationIds(value: string): Promise<bigint[]> {
+      if (!/[^,\s]/.test(value)) return []
       const terms = locationSearchTerms(value)
       if (!value.includes(",")) {
         const matches = terms.map(term => Prisma.sql`
@@ -277,11 +278,15 @@ export async function GET(request: Request) {
           )
           SELECT id FROM area
         `
-        return rows.map(row => row.id)
+        if (rows.length || !/\s/.test(value)) return rows.map(row => row.id)
       }
-      const matches = terms.map(term =>
-        Prisma.sql`strpos(lower(label), lower(${term})) > 0`,
-      )
+      const addressTerms = !value.includes(",") && /[\u0E00-\u0E7F]/.test(value)
+        ? [...new Set([...terms, ...locationSearchTerms(value.replace(/\s+/g, ", "))])]
+        : terms
+      const matches = addressTerms.map(term => {
+        const normalized = term.replace(/[,\s]+/g, " ").trim()
+        return Prisma.sql`strpos(regexp_replace(lower(label), '[,[:space:]]+', ' ', 'g'), lower(${normalized})) > 0`
+      })
       const rows = await prisma.$queryRaw<{ id: bigint }[]>`
         WITH RECURSIVE labels AS (
           SELECT leaf.id,
@@ -312,7 +317,11 @@ export async function GET(request: Request) {
         )
         SELECT id FROM area
       `
-      return rows.map(row => row.id)
+      if (rows.length || !value.includes(",")) return rows.map(row => row.id)
+
+      const places = value.split(",").map(place => place.trim()).filter(Boolean)
+      const results = await Promise.all([...new Set(places)].map(searchLocationIds))
+      return [...new Set(results.flat())]
     }
     const locationFilter: Prisma.LocationWhereInput | undefined = location
       ? /^\d+$/.test(location)
