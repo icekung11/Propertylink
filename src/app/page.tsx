@@ -1,7 +1,7 @@
 "use client";
 import NextImage from "next/image";
 import { usePreferences } from "@/context/PreferencesContext";
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from 'next/navigation';
 import {
   Search,
@@ -44,6 +44,33 @@ const QUICK_SEARCHES: { label: string; params: Record<string, string> }[] = [
 ]
 
 export default function Home() {
+  const aboutRef = useRef<HTMLElement>(null)
+  const categoriesRef = useRef<HTMLElement>(null)
+  const contactRef = useRef<HTMLElement>(null)
+  const [aboutVisible, setAboutVisible] = useState(false)
+  const [categoriesVisible, setCategoriesVisible] = useState(false)
+  const [contactVisible, setContactVisible] = useState(false)
+
+  useEffect(() => {
+    const about = aboutRef.current
+    const categories = categoriesRef.current
+    const contact = contactRef.current
+    if (!about || !categories || !contact || typeof IntersectionObserver === "undefined") return
+
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const visible = entry.isIntersecting && entry.intersectionRatio >= 0.18
+        if (entry.target === about) setAboutVisible(visible)
+        if (entry.target === categories) setCategoriesVisible(visible)
+        if (entry.target === contact) setContactVisible(visible)
+      }
+    }, { rootMargin: "0px 0px -12% 0px", threshold: 0.18 })
+    observer.observe(about)
+    observer.observe(categories)
+    observer.observe(contact)
+    return () => observer.disconnect()
+  }, [])
+
   const { translateText } = usePreferences();
 
   const router = useRouter()
@@ -86,10 +113,15 @@ export default function Home() {
   }
 
   return (
-    <div>
+    <div className="motion-home">
+      <div className="motion-opening" aria-hidden="true">
+        <div className="motion-opening-mark"><HomeIcon size={32} strokeWidth={1.75} /></div>
+        <span>PropertyLink</span>
+        <div className="motion-opening-track"><i /></div>
+      </div>
       {/* Hero */}
       <section
-        className="relative flex min-h-[580px] items-center"
+        className="motion-hero relative flex min-h-[580px] items-center"
         style={{
           backgroundImage:
             "url(https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=1600&h=900&fit=crop&auto=format)",
@@ -115,7 +147,7 @@ export default function Home() {
               {translateText("Search properties across Thailand. Only approved listings appear in public search.")}</p>
 
             {/* Search box */}
-            <div className="bg-white rounded-2xl shadow-2xl p-5">
+            <div className="motion-hero-search bg-white rounded-2xl shadow-2xl p-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
                 <div>
                   <label
@@ -219,7 +251,7 @@ export default function Home() {
 
       {/* Trust stats */}
       {/* Categories */}
-      <section className="py-16" aria-label={translateText("Property categories")}>
+      <section ref={categoriesRef} data-motion-visible={categoriesVisible} className="motion-categories py-16" aria-label={translateText("Property categories")}>
         <div className="max-w-[1280px] mx-auto px-6 md:px-8">
           <div className="text-center mb-12">
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-[#1672DC] text-xs font-semibold uppercase tracking-wider mb-4">
@@ -241,7 +273,7 @@ export default function Home() {
             <p className="text-[#66758A] max-w-md mx-auto">
               {translateText("Find the property type that suits your needs")}</p>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+          <div className="motion-category-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
             {CATEGORIES.map(({ id, label, icon: Icon, desc }) => (
               <button
                 key={id}
@@ -274,7 +306,7 @@ export default function Home() {
       </section>
 
       {/* Featured properties */}
-      <section className="pb-16" aria-label={translateText("Featured properties")}>
+      <section className="motion-section pb-16" aria-label={translateText("Featured properties")}>
         <div className="max-w-[1280px] mx-auto px-6 md:px-8">
           <div className="flex items-center justify-between mb-8">
             <div>
@@ -289,7 +321,7 @@ export default function Home() {
               {translateText("View All")}<ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="motion-converge grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {featuredLoading ? <div className="col-span-full py-10 text-center text-[#66758A]" role="status">{translateText("Loading properties…")}</div> : featuredError ? <div className="col-span-full py-10 text-center text-red-600">{translateText("Unable to load properties right now.")}</div> : featuredProperties.length === 0 ? <div className="col-span-full py-10 text-center text-[#66758A]">{translateText("No approved properties are available yet.")}</div> : featuredProperties.map((property) => (
               <PropertyCard key={property.id} property={property} />
             ))}
@@ -307,12 +339,14 @@ export default function Home() {
       {/* About / Trust */}
       <section
         id="about"
+        ref={aboutRef}
+        data-motion-visible={aboutVisible}
         className="bg-white py-16"
         aria-label={translateText("About PropertyLink")}
       >
         <div className="max-w-[1280px] mx-auto px-6 md:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
-            <div>
+          <div className="motion-about grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+            <div className="motion-about-copy">
               <div className="inline-block bg-blue-50 text-[#1672DC] text-sm font-semibold px-3 py-1.5 rounded-full mb-4">
                 {translateText("Why Choose PropertyLink")}</div>
               <h2 className="text-3xl font-bold text-[#10243E] mb-4">
@@ -353,7 +387,7 @@ export default function Home() {
                 ))}
               </div>
             </div>
-            <div className="relative">
+            <div className="motion-about-photo relative">
               <NextImage unoptimized width={1200} height={800}
                 src="https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=700&h=500&fit=crop&auto=format"
                 alt={translateText("Beautiful Thai villa with garden")}
@@ -370,7 +404,7 @@ export default function Home() {
       </section>
 
       {/* Contact */}
-      <section id="contact" className="py-16" aria-label={translateText("Contact section")}>
+      <section id="contact" ref={contactRef} data-motion-visible={contactVisible} className="py-16" aria-label={translateText("Contact section")}>
         <div className="max-w-[1280px] mx-auto px-6 md:px-8">
           <div className="bg-[#102B4B] rounded-2xl p-10 md:p-14 text-center">
             <h2 className="text-3xl font-bold text-white mb-3">

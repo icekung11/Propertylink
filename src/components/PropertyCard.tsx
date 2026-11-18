@@ -31,7 +31,7 @@ export default function PropertyCard({ property }: PropertyCardProps) {
   const catCls = CATEGORY_COLORS[property.category] ?? 'bg-slate-100 text-slate-600';
 
   return (
-    <article className="bg-white rounded-xl border border-[#D9E1EA] overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 group flex flex-col">
+    <article className="motion-property-card bg-white rounded-xl border border-[#D9E1EA] overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 group flex flex-col">
       {/* Image */}
       <div className="relative overflow-hidden bg-slate-100 h-48 shrink-0">
         <NextImage unoptimized width={1200} height={800}

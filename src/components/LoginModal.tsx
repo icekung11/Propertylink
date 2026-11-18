@@ -388,7 +388,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A1B31]/60 backdrop-blur-md overflow-y-auto"
+      className="motion-auth-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A1B31]/60 backdrop-blur-md overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="login-modal-title"
@@ -397,7 +397,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
       }}
     >
       <div
-        className={`relative bg-white rounded-3xl shadow-[0_30px_80px_-20px_rgba(10,27,49,0.6)] w-full overflow-hidden grid md:grid-cols-[5fr_6fr] my-auto transition-all duration-200 ${
+        className={`motion-auth-panel relative bg-white rounded-3xl shadow-[0_30px_80px_-20px_rgba(10,27,49,0.6)] w-full overflow-hidden grid md:grid-cols-[5fr_6fr] my-auto transition-all duration-200 ${
           tab === "register" ? "max-w-4xl" : "max-w-3xl"
         }`}
       >
@@ -671,7 +671,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                     </div>
                   )}
 
-                  <form onSubmit={handleLogin} className="space-y-4">
+                  <form onSubmit={handleLogin} className="motion-auth-form motion-auth-login space-y-4">
                     {renderField({
                       id: "login-email",
                       label: "Email",
@@ -756,7 +756,7 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                     </div>
                   )}
 
-                  <form onSubmit={handleRegister} className="space-y-3.5">
+                  <form onSubmit={handleRegister} className="motion-auth-form motion-auth-register space-y-3.5">
                     <div className="grid grid-cols-2 gap-3">
                       {renderField({
                         id: "reg-first",

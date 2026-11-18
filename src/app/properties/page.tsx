@@ -357,7 +357,7 @@ function PropertyListContent() {
   )
 
   return (
-    <div className="max-w-[1280px] mx-auto px-6 md:px-8 py-8">
+    <div className="motion-results max-w-[1280px] mx-auto px-6 md:px-8 py-8">
       {}
       <nav
         aria-label={translateText("Breadcrumb")}
@@ -538,11 +538,11 @@ function PropertyListContent() {
 
           {}
           {loading && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+            <div role="status" aria-label={translateText("Loading…")} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div
                   key={i}
-                  className="bg-white rounded-xl border border-[#D9E1EA] overflow-hidden animate-pulse"
+                  className="bg-white rounded-xl border border-[#D9E1EA] overflow-hidden motion-loading-card"
                 >
                   <div className="h-48 bg-slate-200" />
                   <div className="p-4 space-y-3">
