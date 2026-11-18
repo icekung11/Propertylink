@@ -263,7 +263,23 @@ export async function GET(request: Request) {
           }
       : undefined
     async function searchLocationIds(value: string) {
-      const matches = locationSearchTerms(value).map(term =>
+      const terms = locationSearchTerms(value)
+      if (!value.includes(",")) {
+        const matches = terms.map(term => Prisma.sql`
+          (strpos(lower(name), lower(${term})) > 0
+            OR strpos(lower(name_en), lower(${term})) > 0)
+        `)
+        const rows = await prisma.$queryRaw<{ id: bigint }[]>`
+          WITH RECURSIVE area(id) AS (
+            SELECT id FROM locations WHERE ${Prisma.join(matches, " OR ")}
+            UNION
+            SELECT locations.id FROM locations JOIN area ON locations.parent_id = area.id
+          )
+          SELECT id FROM area
+        `
+        return rows.map(row => row.id)
+      }
+      const matches = terms.map(term =>
         Prisma.sql`strpos(lower(label), lower(${term})) > 0`,
       )
       const rows = await prisma.$queryRaw<{ id: bigint }[]>`
