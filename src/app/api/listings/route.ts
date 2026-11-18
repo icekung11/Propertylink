@@ -282,6 +282,13 @@ export async function GET(request: Request) {
           FROM locations leaf
           LEFT JOIN locations parent ON parent.id = leaf.parent_id
           LEFT JOIN locations grandparent ON grandparent.id = parent.parent_id
+          UNION ALL
+          SELECT leaf.id, concat_ws(', ', coalesce(leaf.name_en, leaf.name),
+            coalesce(parent.name_en, parent.name),
+            coalesce(grandparent.name_en, grandparent.name))
+          FROM locations leaf
+          LEFT JOIN locations parent ON parent.id = leaf.parent_id
+          LEFT JOIN locations grandparent ON grandparent.id = parent.parent_id
         ), area(id) AS (
           SELECT id FROM labels WHERE ${Prisma.join(matches, " OR ")}
           UNION

@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client"
-import { localizedLocation } from "./location-labels"
+import { locationNameVariants } from "./location-labels"
 
 export function parseListingProvince(value: unknown): string | null {
   if (typeof value !== "string") return null
@@ -8,21 +8,22 @@ export function parseListingProvince(value: unknown): string | null {
 }
 
 export async function resolveListingProvince(tx: Prisma.TransactionClient, province: string) {
-  const englishName = localizedLocation(province, "en")
+  const { english, names } = locationNameVariants(province)
   // Serialize matching names so concurrent drafts reuse the same province row.
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`listing-province:${englishName.toLowerCase()}`}, 0))::text`
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`listing-province:${(english ?? province).toLowerCase()}`}, 0))::text`
   const existing = await tx.location.findFirst({
     where: {
       location_type: "province",
-      OR: [province, englishName, localizedLocation(province, "th")].map(name => ({
-        name: { equals: name, mode: "insensitive" },
-      })),
+      OR: names.flatMap(name => [
+        { name: { equals: name, mode: "insensitive" as const } },
+        { name_en: { equals: name, mode: "insensitive" as const } },
+      ]),
     },
     orderBy: { id: "asc" },
     select: { id: true },
   })
   return existing ?? tx.location.create({
-    data: { name: province, location_type: "province" },
+    data: { name: province, name_en: english, location_type: "province" },
     select: { id: true },
   })
 }
@@ -44,12 +45,20 @@ export async function resolveListingArea(
   const province = linkedProvince ?? await resolveListingProvince(tx, provinceName)
 
   async function resolveChild(parentId: bigint, type: "district" | "subdistrict", name: string, legacyName: string) {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'listing-area:' + parentId + ':' + type + ':' + legacyName.toLowerCase()}, 0))::text`
+    const { english, names } = locationNameVariants(name)
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'listing-area:' + parentId + ':' + type + ':' + (english ?? name).toLowerCase()}, 0))::text`
     const existing = await tx.location.findFirst({
-      where: { parentId, location_type: type, OR: [name, legacyName].map(value => ({ name: { equals: value, mode: "insensitive" } })) },
+      where: {
+        parentId,
+        location_type: type,
+        OR: [
+          ...[...names, legacyName].map(value => ({ name: { equals: value, mode: "insensitive" as const } })),
+          ...names.map(value => ({ name_en: { equals: value, mode: "insensitive" as const } })),
+        ],
+      },
       orderBy: { id: "asc" },
     })
-    return existing ?? tx.location.create({ data: { parentId, location_type: type, name } })
+    return existing ?? tx.location.create({ data: { parentId, location_type: type, name, name_en: english } })
   }
 
   const district = address.district

@@ -168,6 +168,7 @@ model Location {
   parentId      BigInt?   @map("parent_id")
   location_type String    @db.VarChar(50)
   name          String    @db.Text
+  name_en       String?   @db.Text
   created_at    DateTime  @default(now()) @db.Timestamptz(6)
   listings      Listing[]
 

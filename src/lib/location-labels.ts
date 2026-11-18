@@ -16,6 +16,7 @@ const THAI_LOCATIONS: Record<string, string> = {
   Rangsit: 'รังสิต',
   'Pathum Thani': 'ปทุมธานี',
   Nonthaburi: 'นนทบุรี',
+  'Nakhon Nayok': 'นครนายก',
   'Bang Kapi': 'บางกะปิ',
   'Khlong San': 'คลองสาน',
   'Khlong Ton Sai': 'คลองต้นไทร',
@@ -26,6 +27,17 @@ const THAI_LOCATIONS: Record<string, string> = {
 const ENGLISH_LOCATIONS = Object.fromEntries(Object.entries(THAI_LOCATIONS).map(([en, th]) => [th, en]));
 const BANGKOK_ALIASES = ['กรุงเทพ', 'กรุงเทพฯ'];
 for (const alias of BANGKOK_ALIASES) ENGLISH_LOCATIONS[alias] = 'Bangkok';
+
+export function locationNameVariants(value: string) {
+  const name = value.trim();
+  const english = (Object.prototype.hasOwnProperty.call(ENGLISH_LOCATIONS, name) ? ENGLISH_LOCATIONS[name] : undefined)
+    ?? (name.toLowerCase() === 'nakhonnayok' ? 'Nakhon Nayok' : undefined)
+    ?? Object.keys(THAI_LOCATIONS).find(key => key.toLowerCase() === name.toLowerCase())
+    ?? (/^[a-z][a-z .'-]*$/i.test(name) ? name : null);
+  const thai = english ? THAI_LOCATIONS[english] : undefined;
+  const aliases = english === 'Bangkok' ? BANGKOK_ALIASES : [];
+  return { english, names: [...new Set([name, english, thai, ...aliases].filter((x): x is string => !!x))] };
+}
 
 export function localizedLocation(value: string, language: Language): string {
   return value.split(/(,\s*)/).map((part, index) => {
