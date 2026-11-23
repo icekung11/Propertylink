@@ -37,6 +37,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const {
     user,
     showLoginModal,
+    loginModalTab,
     setShowLoginModal,
     showFavoritesDrawer,
     setShowFavoritesDrawer,
@@ -88,7 +89,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       </main>
       <Footer />
       {showLoginModal && (
-        <LoginModal onClose={() => setShowLoginModal(false)} />
+        <LoginModal initialTab={loginModalTab} onClose={() => setShowLoginModal(false)} />
       )}
       {showFavoritesDrawer && (
         <FavoritesDrawer onClose={() => setShowFavoritesDrawer(false)} />

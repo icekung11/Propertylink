@@ -232,7 +232,7 @@ export default function Header() {
                   {translateText("Login")}
                 </button>
                 <button
-                  onClick={() => setShowLoginModal(true)}
+                  onClick={() => setShowLoginModal(true, window.matchMedia("(min-width: 1024px)").matches ? "register" : "login")}
                   className="shrink-0 whitespace-nowrap px-2.5 py-2 text-xs sm:px-4 sm:text-sm font-semibold bg-[#1672DC] text-white rounded-lg hover:bg-[#125BB8] transition-colors"
                 >
                   {translateText("Register")}

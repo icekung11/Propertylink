@@ -42,7 +42,8 @@ interface AppContextValue {
   markNotificationRead: (id: string) => Promise<boolean>
   markAllRead: () => Promise<void>
   showLoginModal: boolean
-  setShowLoginModal: (v: boolean) => void
+  setShowLoginModal: (v: boolean, tab?: "login" | "register") => void
+  loginModalTab: "login" | "register"
   showFavoritesDrawer: boolean
   setShowFavoritesDrawer: (v: boolean) => void
   showNotifications: boolean
@@ -67,7 +68,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0)
   const [notificationsLoading, setNotificationsLoading] = useState(false)
   const [notificationsError, setNotificationsError] = useState(false)
-  const [showLoginModal, setShowLoginModal] = useState(false)
+  const [showLoginModal, setLoginModalVisible] = useState(false)
+  const [loginModalTab, setLoginModalTab] = useState<"login" | "register">("login")
+  const setShowLoginModal = (visible: boolean, tab: "login" | "register" = "login") => {
+    if (visible) setLoginModalTab(tab)
+    setLoginModalVisible(visible)
+  }
   const [showFavoritesDrawer, setShowFavoritesDrawer] = useState(false)
   const [showNotifications, setShowNotifications] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -556,6 +562,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         markNotificationRead,
         markAllRead,
         showLoginModal,
+        loginModalTab,
         setShowLoginModal,
         showFavoritesDrawer,
         setShowFavoritesDrawer,

@@ -82,6 +82,7 @@ interface RegErrors {
 
 interface LoginModalProps {
   onClose: () => void
+  initialTab?: "login" | "register"
 }
 
 const INPUT_CLS =
@@ -93,12 +94,12 @@ const inputCls = (err?: string) =>
       : "border-[#D9E1EA] focus:border-[#1672DC] focus:ring-[#1672DC]/10"
   }`
 
-export default function LoginModal({ onClose }: LoginModalProps) {
+export default function LoginModal({ onClose, initialTab = "login" }: LoginModalProps) {
   const { translateText } = usePreferences();
 
   const { login, showToast } = useApp()
   const router = useRouter()
-  const [tab, setActiveTab] = useState<Tab>("login")
+  const [tab, setActiveTab] = useState<Tab>(initialTab)
   const setTab = (nextTab: Tab) => {
     setShowPassword(false)
     setActiveTab(nextTab)
