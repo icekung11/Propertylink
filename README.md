@@ -1,137 +1,178 @@
 # PropertyLink
 
-เว็บค้นหาและลงประกาศอสังหาริมทรัพย์ รองรับ Buyer, Seller, Admin และ Owner ใช้ Next.js 15, React 19, TypeScript, Tailwind CSS และ Prisma/PostgreSQL
+เว็บแอปพลิเคชันสำหรับค้นหาและลงประกาศอสังหาริมทรัพย์ พร้อมกระบวนการตรวจประกาศและการจัดการสิทธิ์ Buyer, Seller, Admin และ Owner
 
-**อัปเดต 10 พฤศจิกายน 2026** · [เปิดเว็บ PropertyLink](https://propertylink-tau.vercel.app) · [สถานะโปรเจกต์](PROJECT_STATUS.md) · [API](API_INVENTORY.md) · [รายงานทดสอบ](API_TEST_REPORT.md)
+[ทดลองเว็บไซต์](https://propertylink-tau.vercel.app/)
 
-เว็บ Production รันบน Vercel จาก GitHub `main` และใช้ Supabase PostgreSQL กับ Storage ส่วนตัว การสมัครเปิดใช้ OTP จำลองที่แสดงบนหน้าจอ งานภาษาและ Settings ผ่านการตรวจบางส่วน
+โครงการนี้เหมาะสำหรับศึกษาการพัฒนา Full-stack Next.js และทดลองระบบบนฐานข้อมูลส่วนตัว เว็บไซต์สาธิตเปิดใช้ OTP จำลองที่แสดงบนหน้าจอ จึงเหมาะกับการทดสอบและนำเสนอ
 
-## สิ่งที่ต้องติดตั้ง
+## ความสามารถของระบบ
 
-- Node.js 22 และ npm
-- PostgreSQL 16 หรือ Docker Compose สำหรับฐานข้อมูลพัฒนา
-- Git
+- ค้นประกาศด้วยคำค้น ประเภท ช่วงราคา จำนวนห้องนอน และทำเล
+- ค้นทำเลไทย–อังกฤษตามข้อมูลชื่อเทียบที่มีอยู่ และไล่จังหวัด อำเภอ ตำบลผ่าน parent_id
+- Buyer บันทึกรายการโปรด สอบถาม Seller และเปิดดูเบอร์ตามสิทธิ์
+- Seller สร้างประกาศหลายขั้นตอน บันทึก Draft อัปโหลดรูป ส่งตรวจ และติดตามสถานะ
+- Admin ตรวจรายละเอียดและรูปภาพ พร้อมอนุมัติ ปฏิเสธ หรือขอแก้ไขพร้อมเหตุผล
+- Owner พิจารณาคำขอสมัคร Admin และดู Audit Logs
+- ตรวจสิทธิ์ฝั่ง API และใช้ Transaction ควบคุมการตรวจประกาศพร้อมกัน
+- UI รองรับมือถือ การเปลี่ยนภาษา และการลดแอนิเมชันตามการตั้งค่าอุปกรณ์
 
-## รันบนเครื่องโดยเชื่อม Supabase ของทีม
+## Architecture
 
-หลังรับคำเชิญเข้า private repository ให้ clone โครงการและติดตั้ง Node.js 22 กับ Git จากนั้นคัดลอกไฟล์ตัวอย่าง
+ระบบเป็น Monolithic Web Application โดยหน้าเว็บและ API อยู่ใน Next.js โครงการเดียวกัน แบ่งหน้าที่ภายในเป็น UI, การประมวลผล และการจัดเก็บข้อมูล
 
-```powershell
-Copy-Item .env.example .env
+```mermaid
+flowchart TD
+    U["Browser · Buyer / Seller / Admin / Owner"] --> UI["Next.js App Router · React UI"]
+    UI --> API["Next.js Route Handlers · /api"]
+    API --> AUTH["Session Cookie · Role checks · Business rules"]
+    AUTH --> ORM["Prisma ORM · Transactions"]
+    ORM --> DB["PostgreSQL · Constraints / Triggers / RLS"]
+    API --> STORAGE["Supabase Storage · Signed URLs"]
+    UI --> MEDIA["Media API"]
+    MEDIA --> STORAGE
 ```
 
-- `.env.example` ตั้ง host, port, database และบัญชี `propertylink_app` ของ Supabase ทีมไว้แล้ว เจ้าของโครงการส่ง `DATABASE_URL` ฉบับเต็มและ `SUPABASE_SECRET_KEY` ให้เพื่อนผ่านช่องทางส่วนตัว แล้วนำไปใส่ `.env`
-- สร้าง `AUTH_SECRET` ของเครื่องตัวเองด้วย `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` แล้วนำผลไปใส่ `.env`
-- ใช้ `APP_URL=http://localhost:3000` และ `SUPABASE_URL` ตามไฟล์ตัวอย่าง เพื่อเปิดเว็บ local ที่อ่านฐานและรูปจาก Supabase ร่วมกัน
+ผู้ใช้ส่งคำขอจากหน้าเว็บไปยัง API ซึ่งตรวจข้อมูลและสิทธิ์ก่อนอ่านหรือบันทึกข้อมูลผ่าน Prisma บางงานใช้ SQL โดยตรง เช่น Recursive CTE สำหรับทำเล และ SELECT FOR UPDATE สำหรับการตรวจประกาศ ส่วนรูปภาพบน Production จัดเก็บใน bucket ส่วนตัวของ Supabase Storage
 
-```powershell
-npm.cmd ci
-npm.cmd run dev
-```
+Authentication เป็นระบบของแอปเอง ใช้ Session Token ลงลายเซ็น HMAC ผ่าน HttpOnly Cookie อายุ 30 นาที รหัสผ่านใช้ Argon2 และรองรับแฮชเดิม ระบบกำหนดหนึ่งบทบาทต่อบัญชีผ่าน users.role_id และใช้ RLS ในตารางที่เปิดนโยบายไว้
 
-เปิด `http://localhost:3000` แล้วสมัครหรือใช้บัญชีที่ได้รับจากเจ้าของโครงการ ฐานร่วมมี migration และข้อมูลอยู่แล้ว เจ้าของโครงการดูแลการรัน migration และ seed ส่วนชุดทดสอบที่สร้างหรือแก้ fixtures ให้ใช้ฐานทดสอบ local แยก
+## Tech Stack
 
-การเพิ่ม แก้ไข หรือลบข้อมูลผ่านเว็บ local ที่ใช้ค่าชุดนี้จะบันทึกลง Supabase เดียวกับเว็บที่เผยแพร่และสมาชิกทีมคนอื่น
+| ส่วน | เทคโนโลยี |
+| --- | --- |
+| Framework | Next.js 15 · App Router |
+| UI | React 19 · TypeScript · Tailwind CSS 4 · Lucide React |
+| State | React Context และ Hooks |
+| Animation | CSS Keyframes / Transitions และ IntersectionObserver |
+| Backend | Next.js Route Handlers · Node.js |
+| Database | PostgreSQL 16 · Prisma 5 |
+| Images | Supabase Storage ผ่าน Supabase JavaScript SDK |
+| Deployment | GitHub และ Vercel · Functions region sin1 |
+| Validation | TypeScript · ESLint · Workflow scripts |
 
-## ติดตั้งด้วยฐานข้อมูล local
+เวอร์ชันแพ็กเกจที่ติดตั้งจริงถูกกำหนดใน package-lock.json ใช้ npm ci เพื่อติดตั้งตาม lockfile
+
+## เริ่มทดลองบนเครื่อง
+
+### 1. เตรียมเครื่องมือ
+
+ติดตั้ง Git, Node.js 22 และ Docker Desktop สำหรับ PostgreSQL หรือใช้ PostgreSQL 16 ที่ติดตั้งเอง ฐานข้อมูลสำหรับ migration ต้องมีสิทธิ์สร้างตาราง ฟังก์ชัน และ database roles ตาม migration ของโครงการ
 
 ```bash
 git clone https://github.com/icekung11/Propertylink.git
 cd Propertylink
 ```
 
-สร้าง `.env` ส่วนตัวจากตัวอย่าง:
+### 2. สร้างไฟล์ตั้งค่า
+
+Windows PowerShell
 
 ```powershell
-# Windows PowerShell
 Copy-Item .env.example .env
 ```
 
+macOS / Linux
+
 ```bash
-# macOS/Linux
 cp .env.example .env
 ```
 
-ตั้งค่า `DATABASE_URL` สำหรับฐานข้อมูลส่วนตัวชื่อ `propertylink_db` และ `AUTH_SECRET` ส่วนตัวอย่างน้อย 32 bytes สร้าง secret แล้วคัดลอกผลลัพธ์ใส่ `.env` ด้วย:
+ตั้งค่ารหัสผ่านฐานส่วนตัวใน POSTGRES_PASSWORD และใส่รหัสเดียวกันใน DATABASE_URL จากนั้นสร้าง AUTH_SECRET ด้วยคำสั่งนี้แล้วนำผลไปใส่ใน .env
 
 ```bash
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-เก็บ `.env` ไว้ในเครื่อง และใช้ฐานข้อมูลพัฒนาของตัวเองตามค่าใน `.env.example`
-
-### ฐานข้อมูลผ่าน Docker (ทางเลือก)
-
-ใส่รหัสผ่านส่วนตัวใน `POSTGRES_PASSWORD` ของ `.env` และตั้ง connection string ให้ตรงกัน:
+ตัวอย่างค่าที่ต้องตั้ง
 
 ```dotenv
+POSTGRES_PASSWORD=YOUR_LOCAL_PASSWORD
 DATABASE_URL=postgresql://propertylink_dev:YOUR_LOCAL_PASSWORD@localhost:5432/propertylink_db?schema=public
+AUTH_SECRET=YOUR_GENERATED_SECRET
+APP_URL=http://localhost:3000
+REGISTRATION_OTP_MODE=demo
+SEED_PASSWORD=YOUR_PRIVATE_TEST_PASSWORD
 ```
 
-`YOUR_LOCAL_PASSWORD` เป็น placeholder ต้องแทนด้วยรหัสที่ตั้งไว้ หากมีอักขระพิเศษให้ URL-encode ส่วนรหัสผ่าน
+แทน placeholder ด้วยค่าของตัวเอง รหัสผ่านใน URI ต้อง URL-encode หากมีอักขระพิเศษ ค่า SEED_PASSWORD ต้องยาว 8–128 ตัวอักษรและใช้เฉพาะการทดสอบ ไฟล์ .env ถูกยกเว้นจาก Git
+
+### 3. เปิดฐานข้อมูลและติดตั้ง
 
 ```bash
 docker compose up -d db
-```
-
-ถ้า port 5432 ถูกใช้งาน ให้เปลี่ยน `POSTGRES_PORT` และ port ใน `DATABASE_URL` ให้ตรงกัน หรือใช้ PostgreSQL ที่ติดตั้งเองแล้วข้าม Docker ได้ ข้อมูล Docker เก็บใน volume จึงไม่ควรลบ volume หากยังต้องการข้อมูล
-
-### ติดตั้ง dependency และเปิดเว็บ
-
-```bash
 npm ci
 npm run db:migrate
 npm run seed
 npm run dev
 ```
 
-เปิด **http://localhost:3000**
+เปิด http://localhost:3000 บน PowerShell ที่จำกัดการรันสคริปต์ ใช้ npm.cmd แทน npm
 
-`npm ci` สร้าง Prisma Client อัตโนมัติ บน PowerShell ที่ติด execution policy ใช้ `npm.cmd` แทน `npm` ทุกคำสั่ง
+ฐาน Docker ใช้ชื่อ propertylink_db ตามเงื่อนไขของ seed หากพอร์ต 5432 ถูกใช้งาน ให้เปลี่ยน POSTGRES_PORT และพอร์ตใน DATABASE_URL ให้ตรงกัน ข้อมูลเก็บใน Docker volume
 
-บัญชี demo จาก seed ปิด password login เป็นค่าเริ่มต้น หากต้องการเปิดให้ตั้ง `SEED_PASSWORD` เป็นรหัสผ่านทดสอบส่วนตัวใน `.env` แล้ว seed ใหม่ หรือสมัครบัญชีในโหมดพัฒนาและใช้ OTP ที่หน้าจอแสดง โหมดพัฒนาไม่ได้ส่ง SMS จริง
+### 4. ทดลองแต่ละบทบาท
 
-### เข้าฐาน Supabase สำหรับทีม
+หลัง seed ให้ดูผลสรุปใน terminal และข้อมูลบัญชีตัวอย่างใน src/data/sampleData.ts ใช้ SEED_PASSWORD ที่ตั้งเองเข้าสู่บัญชีตัวอย่าง หากเว้นค่านี้ไว้ บัญชีตัวอย่างจะปิดการเข้าสู่ระบบด้วยรหัสผ่าน
 
-เปิด [โปรเจกต์ Supabase](https://supabase.com/dashboard/project/ohakdkprmiourdztyrhc) หลังผู้ดูแลเชิญบัญชีของคุณเข้าโครงการด้วยสิทธิ์ตามงาน หากใช้ DBeaver ให้ขอ PostgreSQL login แยกจากผู้ดูแลและรับรหัสผ่านผ่านช่องทางส่วนตัว [คู่มือสิทธิ์ทีม Supabase](https://supabase.com/docs/guides/platform/access-control)
+สามารถสมัคร Buyer หรือ Seller ผ่าน UI และใช้ OTP จำลองที่แสดงบนหน้าจอได้ ส่วนผู้สมัคร Admin ต้องผ่านการพิจารณาจาก Owner
 
-| ช่องใน DBeaver | ค่า |
+| บทบาท | หน้าหลัก | ตัวอย่างการทดลอง |
+| --- | --- | --- |
+| Buyer | /buyer | รายการโปรด การสอบถาม และดูประกาศ |
+| Seller | /seller | สร้าง Draft อัปโหลดรูป และส่งตรวจ |
+| Admin | /admin | Checklist ตรวจรูปและเปลี่ยนสถานะประกาศ |
+| Owner | /owner | คำขอสมัคร Admin และ Audit Logs |
+
+หน้า Dashboard ตรวจสิทธิ์หลังเข้าสู่ระบบ ให้ใช้บัญชีตามบทบาทที่ต้องการทดสอบ
+
+## รูปภาพและบริการเสริม
+
+การทดลอง local สามารถเว้น SUPABASE_URL และ SUPABASE_SECRET_KEY ไว้ ระบบจะเก็บรูปใน .uploads ค่า UPLOAD_DIRECTORY ใช้เปลี่ยนตำแหน่งจัดเก็บได้
+
+สำหรับ Supabase Storage ให้สร้างโปรเจกต์ของตนเองและ bucket ส่วนตัวชื่อ propertylink-images แล้วตั้ง SUPABASE_URL และ SUPABASE_SECRET_KEY ฝั่งเซิร์ฟเวอร์ให้ครบทั้งคู่ รูปตัวอย่างจาก seed บางรูปอ้างถึงบริการภาพภายนอก จึงต้องมีอินเทอร์เน็ต
+
+| ตัวแปร | การใช้งาน |
 | --- | --- |
-| Host | `aws-0-ap-southeast-1.pooler.supabase.com` |
-| Port | `5432` สำหรับ Session pooler |
-| Database | `postgres` |
-| Username | `<TEAM_DB_ROLE>.ohakdkprmiourdztyrhc` |
-| Password | รหัสของ PostgreSQL login ที่ผู้ดูแลออกให้ |
-| SSL mode | `require` |
+| DATABASE_URL | ฐานข้อมูลที่เว็บและ Prisma ติดต่อ |
+| AUTH_SECRET | ลงลายเซ็น Session Token อย่างน้อย 32 bytes |
+| REGISTRATION_OTP_MODE | ตั้ง demo เพื่อใช้ OTP จำลองบน hosted deployment |
+| APP_URL | URL ของแอป |
+| SUPABASE_URL / SUPABASE_SECRET_KEY | Supabase Storage ของผู้ติดตั้ง |
+| PASSWORD_RESET_WEBHOOK_URL / PASSWORD_RESET_WEBHOOK_TOKEN | ตัวเชื่อมส่งข้อความกู้รหัสผ่าน |
+| LISTING_TRANSLATION_URL / LISTING_TRANSLATION_TOKEN | ตัวเชื่อมบริการแปลเนื้อหาประกาศ |
 
-ใช้ `<TEAM_DB_ROLE>` แทนด้วยชื่อ role ที่ได้รับจริง ค่าในตารางใช้เตรียม connection ได้ทันทีเมื่อได้รับสิทธิ์ รหัสผ่านและ URI ที่มีรหัสอยู่ให้เก็บนอก GitHub และเก็บบัญชีของทีมแยกจากบัญชีของแอป
+คำแปลเนื้อหาประกาศเก็บใน content_translations และตรวจ hash ของข้อความต้นฉบับ เมื่อไม่มีคำแปลที่ตรงกัน UI จะแสดงต้นฉบับ บริการแปลภายนอกต้องรองรับ POST JSON ที่มี sourceLanguage, targetLanguage, title และ description และตอบ title กับ description กลับมา
 
-## Deploy บน Vercel
+## โครงสร้างโครงการ
 
-- โปรเจกต์ `kitti6/propertylink` เชื่อมกับ GitHub `main` และตั้ง Vercel Functions ที่สิงคโปร์
-- `DATABASE_URL` ใช้บัญชี `propertylink_app` ผ่าน Supabase Transaction pooler พอร์ต `6543` โดยใช้ `sslmode=require`, `schema=public` และ `pgbouncer=true` บัญชีนี้อยู่ภายใต้ RLS ของ 5 ตารางที่เปิดไว้
-- ใช้การเชื่อมต่อผู้ดูแลแยกผ่าน Session pooler หรือ Direct connection สำหรับ `prisma migrate deploy` เก็บค่านั้นเป็น `SUPABASE_MIGRATION_DATABASE_URL` ในเครื่องผู้ดูแล แล้วส่งเป็น `DATABASE_URL` เฉพาะ process ที่รัน migration ฐานใหม่ต้องให้ผู้รัน migration มีสิทธิ์สร้าง role
-- เมื่ออัปเกรดฐานเดิมที่ยังมี `user_roles` ให้รันถึง `20261110000000_expand_user_role` ก่อนนำเว็บเวอร์ชันที่อ่าน `users.role_id` ขึ้นใช้งาน จากนั้นรอให้เว็บเวอร์ชันใหม่รับคำขอบน Production แล้วจึงรัน `20261110001000_remove_user_roles` ฐานใหม่รันทั้งสองรายการต่อกันได้
-- `AUTH_SECRET` และ `SUPABASE_SECRET_KEY` ตั้งฝั่งเซิร์ฟเวอร์ใน Vercel คู่กับ `SUPABASE_URL` รูปอยู่ใน bucket ส่วนตัว `propertylink-images` และลิงก์ `/api/media/:key` ตรวจสิทธิ์ก่อนออก signed URL
-- Production ตั้ง `REGISTRATION_OTP_MODE=demo` ให้ Buyer, Seller และผู้สมัคร Admin ใช้รหัสที่แสดงบนหน้าจอ การสมัคร Admin ยังต้องผ่าน Owner และ OTP จำลองไม่ได้ยืนยันการครอบครองเบอร์จริง
+```text
+src/app/              หน้าเว็บและ API
+src/app/api/          Authentication, listings, inquiries และงานแต่ละบทบาท
+src/components/       UI ที่ใช้ร่วมกัน
+src/context/          State บัญชีผู้ใช้ ภาษา และการแสดงผล
+src/lib/              Authentication, database, storage และ business logic
+src/types/            TypeScript types
+src/data/             ข้อมูลตัวอย่างสำหรับ seed
+prisma/schema.prisma  โมเดลฐานข้อมูล
+prisma/migrations/    Migration ที่ใช้งานตามลำดับ
+prisma/manual/        SQL สำหรับอ้างอิงงานเฉพาะ
+prisma/migration-archive/  ประวัติ migration เก่า
+scripts/              Seed และการตรวจสอบ
+public/               Static assets
+```
 
-## คำสั่งที่ใช้บ่อย
+ฐานข้อมูลมี 21 ตารางของแอป และตารางประวัติ _prisma_migrations ให้ใช้ npm run db:migrate กับฐานใหม่เพื่อรัน baseline และ migration ต่อเนื่องตามลำดับ ไฟล์ใน migration-archive เป็นประวัติที่เก็บไว้เพื่ออ้างอิง
 
-| คำสั่ง | การใช้งาน |
-| --- | --- |
-| `npm run dev` | เปิด development server |
-| `npm run build` | สร้าง production build |
-| `npm run start` | เปิด production build |
-| `npm run typecheck` | ตรวจ TypeScript |
-| `npm run lint` | ตรวจ ESLint |
-| `npm run db:generate` | สร้าง Prisma Client หลังแก้ schema |
-| `npm run db:migrate` | ใช้ migration ที่ยังไม่ได้ apply |
-| `npm run db:studio` | เปิด Prisma Studio สำหรับฐานข้อมูลส่วนตัว |
-| `npm run seed` | เพิ่ม/อัปเดตข้อมูล demo แบบรันซ้ำได้ |
+## คำสั่งตรวจสอบ
 
-Windows: หาก generate แจ้งว่า engine DLL ถูกใช้งาน ให้หยุด dev server ของโปรเจกต์นี้ก่อน แล้ว generate ใหม่
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```
 
-## ทดสอบ
+ชุดทดสอบที่มีในโครงการ
 
 ```bash
 npm run test:api
@@ -141,60 +182,28 @@ npm run test:migrations
 npm run test:browser
 ```
 
-- API/workflow/browser tests ต้องมี server รันอยู่ ค่าเริ่มต้น `http://localhost:3000` หรือกำหนด `AUDIT_BASE_URL`
-- Workflows/reset tests ใช้ development mode
-- RLS/migration tests ต้องสร้าง role/ฐานข้อมูลชั่วคราวได้ ให้ใช้ฐานข้อมูลทดสอบส่วนตัว ห้ามใช้ production
-- Browser tests ใช้ Edge บน Windows หรือกำหนด `TEST_BROWSER_PATH` สำหรับ Chrome/Chromium
-- GitHub Actions ตรวจ install, TypeScript, lint และ build โดยไม่ใช้ฐานข้อมูลจริงหรือ secret ของผู้พัฒนา
-- ดูผลและขอบเขตการยืนยันล่าสุดใน [API_TEST_REPORT.md](API_TEST_REPORT.md) ชุดเขียนข้อมูลทั้งหมดให้รันบนฐานทดสอบ
+ชุดทดสอบบางรายการสร้างหรือแก้ข้อมูล จึงต้องใช้ฐานทดสอบส่วนตัวและ development server ที่เชื่อมฐานเดียวกัน RLS และ migration tests ต้องมีสิทธิ์สร้าง role หรือฐานชั่วคราว Browser scripts เดิมออกแบบสำหรับ Edge บน Windows และรองรับ TEST_BROWSER_PATH สำหรับเลือกเบราว์เซอร์ การมีสคริปต์ในโครงการไม่ได้ยืนยันว่าทุก workflow ผ่านกับทุกสภาพแวดล้อม
 
-## โครงสร้างหลัก
+## Deploy ด้วยโปรเจกต์ของตนเอง
 
-```text
-src/app/                  หน้าเว็บและ API routes
-src/components/           UI ที่ใช้ร่วมกัน
-src/context/              สถานะแอป ภาษา และค่าการแสดงผล
-src/lib/                  Prisma, auth, translations และ utilities
-src/data/sampleData.ts    ข้อมูล demo สำหรับ seed
-prisma/schema.prisma      โมเดลฐานข้อมูล
-prisma/migrations/        Migration ที่ใช้งาน
-scripts/                  Seed และชุดทดสอบ
-public/                   Static assets
-```
+1. สร้าง PostgreSQL และรัน migration ผ่าน connection ที่มีสิทธิ์เพียงพอ
+2. ตั้ง runtime database role ให้มีสิทธิ์ตาม SQL ของโครงการ และตรวจ RLS ด้วยบัญชี runtime
+3. สร้าง Supabase Storage และกำหนด bucket ตามหัวข้อรูปภาพ
+4. Import repository เข้า Vercel แล้วตั้ง environment variables จาก .env.example ด้วยค่าของตนเอง
+5. ใช้ Transaction pooler สำหรับ runtime ตามข้อกำหนดของผู้ให้บริการ และใช้การเชื่อมต่อ migration แยกสำหรับงาน DDL
+6. ตั้ง AUTH_SECRET, APP_URL และบริการเสริมที่ต้องการ จากนั้น build และทดสอบด้วยบัญชีทุกบทบาท
 
-## ข้อจำกัดก่อนเปิดใช้จริง
+## ขอบเขตและข้อจำกัด
 
-### การแปลชื่อและรายละเอียดประกาศ
+- OTP ในเว็บไซต์สาธิตเป็นรหัสจำลอง การส่ง SMS จริงต้องเชื่อมผู้ให้บริการเพิ่มเติม
+- การกู้รหัสผ่านบน Production ต้องตั้งค่าบริการส่งข้อความ
+- คำแปลชื่อทำเลอาศัยข้อมูลคู่ชื่อที่มีอยู่ การนำเข้า GeoThai ยังอยู่ในแนวทางพัฒนา
+- บริการแปลเนื้อหาประกาศอัตโนมัติต้องตั้ง endpoint เพิ่ม
+- การตรวจภาษา Settings และการใช้งานครบทุกบทบาทยังมีส่วนที่ต้องทดสอบเพิ่ม
+- การทดลองบนเว็บไซต์สาธิตอาจเปลี่ยนข้อมูลร่วม จึงควรติดตั้ง local สำหรับการทดสอบที่สร้างหรือแก้ข้อมูล
 
-ระบบแสดงคำแปลที่บันทึกไว้ใน `listings.content_translations` ตามภาษาหลักจาก Home Toggle หรือ Settings และเก็บชื่อกับรายละเอียดต้นฉบับไว้ คำแปลของประกาศเดิมถูกย้ายไปพร้อมฐาน Supabase
+## การนำไปศึกษาและร่วมพัฒนา
 
-คำแปลผูกกับ hash ของชื่อและรายละเอียดต้นฉบับ หากแก้ข้อความ ระบบจะไม่ใช้คำแปลเก่า ประกาศใหม่หรือข้อความที่แก้ใหม่ต้องเพิ่มคำแปลให้ หรือเลือกเชื่อมบริการแปลอัตโนมัติภายหลัง หากไม่มีคำแปลที่ตรงกัน หน้าจอจะแสดงต้นฉบับ
+สร้าง branch สำหรับการแก้ไขและส่ง Pull Request พร้อมอธิบายผลกระทบและผลตรวจสอบ เก็บรหัสผ่าน คีย์บริการ ไฟล์อัปโหลด และข้อมูลส่วนบุคคลไว้ในสภาพแวดล้อมส่วนตัว
 
-การค้นหาครอบคลุมต้นฉบับและคำแปล TH/EN ที่ยังตรงกับ source hash รวมทั้งชื่อทำเลไทย/อังกฤษที่ระบบมีคำแปลอ้างอิง ตรวจด้วย `node scripts/verify-thai-listing-search.cjs` และ `node scripts/verify-thai-search-browser.cjs` บนฐานทดสอบ local
-
-บริการแปลภายนอกเป็นตัวเลือกเสริมสำหรับรายการที่ยังไม่มีคำแปล โดยรองรับ HTTP contract นี้:
-
-- ตั้ง `LISTING_TRANSLATION_URL` เป็น HTTPS endpoint และ `LISTING_TRANSLATION_TOKEN` ใน `.env` ฝั่ง server; HTTP อนุญาตเฉพาะ localhost ใน development
-- ส่ง `POST` พร้อม `Authorization: Bearer <token>` และ JSON `{ "sourceLanguage": "auto", "targetLanguage": "th", "title": "...", "description": "..." }` (`targetLanguage` เป็น `th` หรือ `en`)
-- บริการต้องตอบ JSON `{ "title": "ชื่อฉบับแปล", "description": "รายละเอียดฉบับแปล" }` โดยรักษาข้อมูล ตัวเลข ชื่อเฉพาะ และไม่เพิ่มข้อเท็จจริง
-- URL นี้เป็น contract ของตัวเชื่อม ไม่ใช่ URL ของ Google/DeepL ที่ใส่แทนกันได้โดยตรง; ต้องทำ adapter ตามบริการที่เลือก
-- แปลได้เฉพาะประกาศ `APPROVED` ที่อ่านจากฐานข้อมูล ไม่รับข้อความอิสระจาก client; cache แยกตามเนื้อหาและภาษาอายุ 1 ชั่วโมง และรวมคำขอที่กำลังแปลข้อความเดียวกัน
-- มีขีดจำกัดคำขอต่อ process; ระบบหลาย instance ต้องตั้ง rate limit ร่วมกันที่ gateway เมื่อเปิดใช้งานจริง
-- รายงานทดสอบแยกผลคำแปลที่บันทึกไว้กับการทดสอบตัวเชื่อมโดยใช้บริการจำลอง
-
-### ข้อจำกัดอื่น
-
-- หน้า Admin Reports แสดงสถานะประกาศและผลงานตรวจของบัญชีที่ล็อกอินย้อนหลัง 7/30/90 วันจาก `moderation_actions` โดยนับวันตามเวลาไทยและแบ่งหน้าประวัติ
-- หน้า Owner ใช้จำนวนสิทธิ์ตรวจประกาศจริงและวันแต่งตั้งจริง พร้อม Audit Log แบ่งหน้า; สิทธิ์ยังตั้งรวมตามบทบาท Admin ไม่ใช่แยกรายคน
-- ยอดเข้าชมเริ่มเก็บเมื่อใช้ migration ของ view tracking และเปิดหน้ารายละเอียดประกาศ การเรียก GET API ไม่เพิ่มยอด; signed cookie ป้องกันนับซ้ำในเบราว์เซอร์เดิม 30 นาที โดยไม่มีการสร้างยอดย้อนหลัง
-- คำขอ Admin ที่ผ่าน OTP จะแจ้ง Owner ผ่านกระดิ่งของระบบ
-
-- ยังไม่เชื่อม SMS, อีเมลแจ้งเตือน, browser push และ 2FA
-- อีเมลกู้รหัสผ่านต้องตั้ง webhook ตาม [PROJECT_STATUS.md](PROJECT_STATUS.md)
-- รูปเดิมอยู่ใน Supabase Storage แล้ว การอัปโหลดรูปใหม่กับบัญชีจริงบน Production ยังต้องยืนยัน
-- ยังต้องตรวจภาษา/Settings และ browser workflows ทุกบทบาท
-- ยังคงมี lint warnings และช่องโหว่ระดับปานกลางในเครื่องมือพัฒนาตามรายงานล่าสุด
-
-## ร่วมพัฒนา
-
-อ่าน [CONTRIBUTING.md](CONTRIBUTING.md) แล้วแยก branch ตามงานและเปิด Pull Request กลับเข้า `main`
+ปัจจุบัน repository ยังไม่มีไฟล์ LICENSE ผู้ที่จะนำไปแจกจ่ายหรือใช้งานต่อควรติดต่อเจ้าของโครงการเพื่อขอเงื่อนไขการอนุญาต
