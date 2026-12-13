@@ -90,13 +90,13 @@ export default function Header() {
       <header className="sticky top-0 z-40 bg-white border-b border-[#D9E1EA]">
         <div className="max-w-[1280px] mx-auto px-3 sm:px-6 md:px-8 h-16 flex items-center gap-2 lg:gap-6">
           <Link href="/"
-            className={`flex items-center shrink-0 group ${showLanguage ? 'gap-1.5 sm:gap-2' : 'gap-2'}`}
+            className={`flex items-center shrink-0 whitespace-nowrap group ${showLanguage ? 'gap-1.5 sm:gap-2' : 'gap-2'}`}
             aria-label="PropertyLink home"
           >
             <div className={`bg-[#1672DC] rounded-lg flex items-center justify-center ${showLanguage ? 'size-7 sm:size-8' : 'size-8'}`}>
               <Home className="w-4.5 h-4.5 text-white" aria-hidden="true" />
             </div>
-            <span className={`font-bold text-[#10243E] ${showLanguage ? 'text-sm max-[380px]:hidden sm:text-lg' : 'text-lg'}`}>
+            <span className={`font-bold text-[#10243E] ${showLanguage ? 'text-xs min-[360px]:text-sm sm:text-lg' : 'text-lg'}`}>
               Property<span className="text-[#1672DC]">Link</span>
             </span>
           </Link>

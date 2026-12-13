@@ -44,6 +44,9 @@ const QUICK_SEARCHES: { label: string; params: Record<string, string> }[] = [
 ]
 
 export default function Home() {
+  const [motionReady, setMotionReady] = useState(false)
+  const featuredRef = useRef<HTMLElement>(null)
+  const [featuredVisible, setFeaturedVisible] = useState(false)
   const aboutRef = useRef<HTMLElement>(null)
   const categoriesRef = useRef<HTMLElement>(null)
   const contactRef = useRef<HTMLElement>(null)
@@ -52,19 +55,23 @@ export default function Home() {
   const [contactVisible, setContactVisible] = useState(false)
 
   useEffect(() => {
+    setMotionReady(true)
+    const featured = featuredRef.current
     const about = aboutRef.current
     const categories = categoriesRef.current
     const contact = contactRef.current
-    if (!about || !categories || !contact || typeof IntersectionObserver === "undefined") return
+    if (!featured || !about || !categories || !contact || typeof IntersectionObserver === "undefined") return
 
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         const visible = entry.isIntersecting && entry.intersectionRatio >= 0.18
+        if (entry.target === featured) setFeaturedVisible(entry.isIntersecting)
         if (entry.target === about) setAboutVisible(visible)
         if (entry.target === categories) setCategoriesVisible(visible)
         if (entry.target === contact) setContactVisible(visible)
       }
     }, { rootMargin: "0px 0px -12% 0px", threshold: 0.18 })
+    observer.observe(featured)
     observer.observe(about)
     observer.observe(categories)
     observer.observe(contact)
@@ -137,7 +144,7 @@ export default function Home() {
   }
 
   return (
-    <div className="motion-home">
+    <div className="motion-home" data-motion-ready={motionReady}>
       <div className="motion-opening" aria-hidden="true">
         <div className="motion-opening-mark"><HomeIcon size={32} strokeWidth={1.75} /></div>
         <span>PropertyLink</span>
@@ -330,7 +337,7 @@ export default function Home() {
       </section>
 
       {/* Featured properties */}
-      <section className="motion-section pb-16" aria-label={translateText("Featured properties")}>
+      <section ref={featuredRef} data-motion-visible={featuredVisible} className="motion-section pb-16" aria-label={translateText("Featured properties")}>
         <div className="max-w-[1280px] mx-auto px-6 md:px-8">
           <div className="flex items-center justify-between mb-8">
             <div>
@@ -345,7 +352,7 @@ export default function Home() {
               {translateText("View All")}<ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
-          <div className="motion-converge grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="motion-featured-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {featuredLoading ? <div className="col-span-full py-10 text-center text-[#66758A]" role="status">{translateText("Loading properties…")}</div> : featuredError ? <div className="col-span-full py-10 text-center text-red-600">{translateText("Unable to load properties right now.")}</div> : featuredProperties.length === 0 ? <div className="col-span-full py-10 text-center text-[#66758A]">{translateText("No approved properties are available yet.")}</div> : featuredProperties.map((property) => (
               <PropertyCard key={property.id} property={property} />
             ))}

@@ -450,3 +450,18 @@ body {
     transition: border-color 230ms ease-out, box-shadow 230ms ease-out;
   }
 }
+
+/* Start the opening after hydration, when the browser can show it. */
+.motion-home[data-motion-ready="false"] .motion-opening { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .motion-opening { animation-duration: 1350ms; }
+  .motion-opening::after { animation-duration: 1350ms; }
+
+  .motion-section[data-motion-visible="true"] .motion-featured-grid > .motion-property-card {
+    animation: preview-card-rise 850ms cubic-bezier(.16,1,.3,1) backwards;
+  }
+  .motion-section[data-motion-visible="true"] .motion-featured-grid > :nth-child(3n + 2) { animation-delay: 100ms; }
+  .motion-section[data-motion-visible="true"] .motion-featured-grid > :nth-child(3n + 3) { animation-delay: 200ms; }
+  .motion-section[data-motion-visible="true"] .motion-featured-grid > :focus-within { animation: none; }
+}
